@@ -1,38 +1,41 @@
-import React, { createContext, useContext, useState, ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { languages } from './texts';
+import { LanguageContext, type Language } from './useLanguage';
 
-export type Language = keyof typeof languages;
+const STORAGE_KEY = 'imposter.language';
 
-interface LanguageContextProps {
-  language: Language;
-  setLanguage: (lang: Language) => void;
+function initialLanguage(): Language {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved === 'en' || saved === 'fa') return saved;
+  } catch {
+    // storage can be blocked
+  }
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return tz?.startsWith('Asia/Tehran') ? 'fa' : 'en';
 }
 
-const LanguageContext = createContext<LanguageContextProps | undefined>(undefined);
-
 export const LanguageProvider = ({ children }: { children: ReactNode }) => {
-  function detectDefaultLanguage(): Language {
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (tz && tz.startsWith('Asia/Tehran')) return 'fa';
-    return 'en';
-  }
+  const [language, setLanguage] = useState<Language>(initialLanguage);
 
-  const [language, setLanguage] = useState<Language>(detectDefaultLanguage());
-
-  React.useEffect(() => {
-    const dir = languages[language].direction || 'ltr';
-    document.documentElement.setAttribute('dir', dir);
+  useEffect(() => {
+    document.documentElement.setAttribute('dir', languages[language].direction);
+    document.documentElement.setAttribute('lang', language);
   }, [language]);
 
+  // Only an explicit choice is remembered; until then the time zone decides
+  const choose = (next: Language) => {
+    setLanguage(next);
+    try {
+      localStorage.setItem(STORAGE_KEY, next);
+    } catch {
+      // the choice just won't be remembered
+    }
+  };
+
   return (
-    <LanguageContext.Provider value={{ language, setLanguage }}>
+    <LanguageContext.Provider value={{ language, setLanguage: choose }}>
       {children}
     </LanguageContext.Provider>
   );
-};
-
-export const useLanguage = () => {
-  const context = useContext(LanguageContext);
-  if (!context) throw new Error('useLanguage must be used within a LanguageProvider');
-  return context;
 };

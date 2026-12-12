@@ -10,6 +10,11 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.1",
+    "@fontsource-variable/vazirmatn": "^5.3.1",
+    "@fontsource/courier-prime": "^5.3.1",
+    "@fontsource/lalezar": "^5.3.1",
+    "@fontsource/special-elite": "^5.3.1",
     "js-yaml": "^4.1.1",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",

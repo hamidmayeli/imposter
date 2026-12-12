@@ -16,7 +16,7 @@ Imposter is a social deduction game for 3 or more players. In each round:
 ## Features
 
 - Multi-language support (English & Farsi)
-- Dark mode UI
+- Two switchable looks: Case File and Party Pop
 - PWA: installable, offline support
 - Customizable number of players, round duration, and word categories
 - Infinite rounds with word usage tracking

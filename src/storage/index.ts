@@ -1,4 +1,4 @@
-import { useLanguage } from '../i18n/LanguageContext';
+import { useLanguage } from '../i18n/useLanguage';
 import enWordGroups from './en.yml';
 import faWordGroups from './fa.yml';
 

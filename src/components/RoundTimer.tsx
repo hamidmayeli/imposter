@@ -1,193 +1,80 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useNum } from '../i18n/format';
+import { playBeep, playDoubleBeep, playFinalBeep } from './sounds';
 
 interface RoundTimerProps {
-  durationMinutes: number; // initial minutes to count down
-  onExpire?: () => void;   // callback when timer hits zero
-  className?: string;
-  paused?: boolean; // pause countdown
+  durationMinutes: number; // read on mount; change the `key` to restart
+  onExpire?: () => void;   // called once when the timer hits zero
+  paused?: boolean;
 }
 
-// Minimal type for experimental Wake Lock API
-interface WakeLockSentinel {
-  released: boolean;
-  release: () => Promise<void>;
-  addEventListener: (type: 'release', listener: () => void) => void;
-}
+export default function RoundTimer({ durationMinutes, onExpire, paused = false }: RoundTimerProps) {
+  const [secondsLeft, setSecondsLeft] = useState(() => Math.round(durationMinutes * 60));
+  const msLeftRef = useRef(secondsLeft * 1000);
+  const announcedRef = useRef(secondsLeft);
+  const running = !paused && secondsLeft > 0;
+  const num = useNum();
 
-export const RoundTimer: React.FC<RoundTimerProps> = ({ durationMinutes, onExpire, className, paused = false }) => {
-  const [secondsLeft, setSecondsLeft] = useState(durationMinutes * 60);
-  const intervalRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const wakeLockRef = useRef<WakeLockSentinel | null>(null);
-  const audioCtxRef = useRef<AudioContext | null>(null);
-  const startedRef = useRef(false); // avoid minute beep on initial mount
-
-  // Ensure AudioContext (lazy to respect user gesture policies)
-  const getAudioCtx = useCallback(() => {
-    if (!audioCtxRef.current) {
-      try {
-        interface WithWebkit extends Window { webkitAudioContext?: typeof AudioContext }
-        const win = window as WithWebkit;
-        const Ctor = window.AudioContext || win.webkitAudioContext;
-        if (Ctor) {
-          audioCtxRef.current = new Ctor();
-        } else {
-          return null;
-        }
-      } catch {
-        return null;
-      }
-    }
-    return audioCtxRef.current;
-  }, []);
-
-  const playBeep = useCallback((opts: { freq?: number; duration?: number; type?: OscillatorType; volume?: number; ramp?: boolean }) => {
-    const { freq = 880, duration = 0.12, type = 'sine', volume = 0.4, ramp = true } = opts;
-    const ctx = getAudioCtx();
-    if (!ctx) return;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = type;
-    osc.frequency.value = freq;
-    gain.gain.value = volume;
-    if (ramp) {
-      gain.gain.setValueAtTime(volume, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
-    }
-    osc.connect(gain).connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + duration);
-  }, [getAudioCtx]);
-
-  const playDoubleBeep = useCallback(() => {
-    playBeep({ freq: 880, duration: 0.1 });
-    setTimeout(() => playBeep({ freq: 660, duration: 0.12 }), 160);
-  }, [playBeep]);
-
-  const playFinalBeep = useCallback(() => {
-    // Distinct: lower then higher glide
-    const ctx = getAudioCtx();
-    if (!ctx) return;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(520, ctx.currentTime);
-    osc.frequency.linearRampToValueAtTime(1040, ctx.currentTime + 0.9);
-    gain.gain.setValueAtTime(0.5, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 1.0);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 1.05);
-  }, [getAudioCtx]);
-
-  // Reset if durationMinutes changes
+  // Count down against the clock: background tabs and locked phones slow down timers
   useEffect(() => {
-    setSecondsLeft(durationMinutes * 60);
-  }, [durationMinutes]);
+    if (!running) return;
+    const end = Date.now() + msLeftRef.current;
+    const update = () => {
+      msLeftRef.current = Math.max(0, end - Date.now());
+      setSecondsLeft(Math.ceil(msLeftRef.current / 1000));
+    };
+    const id = setInterval(update, 200);
+    return () => {
+      clearInterval(id);
+      msLeftRef.current = Math.max(0, end - Date.now());
+    };
+  }, [running]);
 
-  // Countdown logic
+  // Sounds, once per second reached (not at the full duration)
   useEffect(() => {
-    if (paused) {
-      if (intervalRef.current) {
-        clearTimeout(intervalRef.current);
-        intervalRef.current = null;
-      }
-      return;
-    }
-    if (secondsLeft <= 0) {
-      if (intervalRef.current) {
-        clearTimeout(intervalRef.current);
-        intervalRef.current = null;
-      }
-      onExpire?.();
+    if (announcedRef.current === secondsLeft) return;
+    announcedRef.current = secondsLeft;
+
+    if (secondsLeft === 0) {
       playFinalBeep();
-      return;
-    }
-    intervalRef.current = setTimeout(() => setSecondsLeft(s => s - 1), 1000);
-    return () => {
-      if (intervalRef.current) {
-        clearTimeout(intervalRef.current);
-      }
-    };
-  }, [secondsLeft, onExpire, playFinalBeep, paused]);
-
-  // Beep logic (runs after secondsLeft update) — skip very first render
-  useEffect(() => {
-    if (!startedRef.current) {
-      startedRef.current = true;
-      return;
-    }
-    if (secondsLeft <= 0 || paused) return; // final handled in countdown effect
-
-    // Last 10 seconds: beep every second
-    if (secondsLeft <= 10) {
-      playBeep({ freq: secondsLeft === 1 ? 1000 : 900, duration: secondsLeft === 1 ? 0.25 : 0.12, type: 'square', volume: 0.5, ramp: true });
-      return;
-    }
-
-    // 30 second mark: double beep
-    if (secondsLeft === 30) {
+      onExpire?.();
+    } else if (secondsLeft <= 10) {
+      playBeep(secondsLeft === 1 ? 1000 : 900, secondsLeft === 1 ? 0.25 : 0.12, 'square', 0.5);
+    } else if (secondsLeft === 30) {
       playDoubleBeep();
-      return;
+    } else if (secondsLeft % 60 === 0) {
+      playBeep(820);
     }
+  }, [secondsLeft, onExpire]);
 
-    // Every full minute boundary (excluding starting full duration): when secondsLeft % 60 === 0
-    if (secondsLeft % 60 === 0) {
-      playBeep({ freq: 820, duration: 0.12 });
-    }
-  }, [secondsLeft, playBeep, playDoubleBeep, paused]);
-
-  // Wake Lock management
+  // Keep the screen on while counting down
   useEffect(() => {
-    let releasedByEffect = false;
-    const requestWakeLock = async () => {
+    if (!running || !('wakeLock' in navigator)) return;
+    let lock: WakeLockSentinel | undefined;
+    let stopped = false;
+
+    const request = async () => {
       try {
-        if ('wakeLock' in navigator && secondsLeft > 0 && !paused) {
-          if (!wakeLockRef.current) {
-            interface WLApi { wakeLock: { request: (type: 'screen') => Promise<WakeLockSentinel> } }
-            const wl = await (navigator as unknown as WLApi).wakeLock.request('screen');
-            wakeLockRef.current = wl;
-            wakeLockRef.current.addEventListener('release', () => {
-              wakeLockRef.current = null;
-            });
-          }
-        }
+        const next = await navigator.wakeLock.request('screen');
+        if (stopped) await next.release();
+        else lock = next;
       } catch {
-        // Ignore errors silently
+        // not allowed, e.g. low battery
       }
     };
-
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        requestWakeLock();
-      }
+    // the browser drops the lock when the page is hidden
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void request();
     };
 
-    if (secondsLeft > 0 && !paused) {
-      requestWakeLock();
-      document.addEventListener('visibilitychange', handleVisibility);
-    } else {
-      if (wakeLockRef.current) {
-        wakeLockRef.current.release();
-        wakeLockRef.current = null;
-        releasedByEffect = true;
-      }
-    }
-
+    void request();
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
-      document.removeEventListener('visibilitychange', handleVisibility);
-      if (!releasedByEffect && wakeLockRef.current) {
-        wakeLockRef.current.release();
-        wakeLockRef.current = null;
-      }
+      stopped = true;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      void lock?.release();
     };
-  }, [secondsLeft, paused]);
+  }, [running]);
 
-  const minutes = Math.floor(secondsLeft / 60);
-  const seconds = (secondsLeft % 60).toString().padStart(2, '0');
-
-  return (
-    <div className={className}>{minutes}:{seconds}</div>
-  );
-};
-
-export default RoundTimer;
+  return <div>{num(Math.floor(secondsLeft / 60))}:{num(secondsLeft % 60, 2)}</div>;
+}

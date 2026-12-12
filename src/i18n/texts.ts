@@ -1,7 +1,7 @@
 
 import en from './en.json';
 import fa from './fa.json';
-import { useLanguage } from './LanguageContext';
+import { useLanguage } from './useLanguage';
 
 export const languages = {
   en,

@@ -21,13 +21,17 @@ export default defineConfig({
     yaml2(),
     VitePWA({
       registerType: 'autoUpdate',
+      workbox: {
+        // fonts must be precached so both themes work offline
+        globPatterns: ['**/*.{js,css,html,woff2}'],
+      },
       manifest: {
         name: 'imposter',
         short_name: 'Imposter',
         start_url: '.',
         display: 'standalone',
-        background_color: '#ffffff',
-        theme_color: '#2563eb',
+        background_color: '#ece0c6',
+        theme_color: '#ece0c6',
         description: 'A spy party game for friends.',
         icons: [
           {
