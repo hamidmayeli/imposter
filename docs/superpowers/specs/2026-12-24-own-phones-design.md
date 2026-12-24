@@ -81,6 +81,11 @@ A was chosen because scanning opens the website, so a new player needs internet 
 - Someone who opened the site before this release may see the old home page on their first scan, because the app is cached. Reloading fixes it.
 - The free service can be down or busy. One shared phone always remains available.
 
+## Connection test
+
+- Real phones, on the deployed site: Android and iOS connected, and messages arrived in both directions. Locking a phone was not reported on, so it stays in the final check.
+- Three separate desktop browsers through the public service: joined in under 1 s, and a vanished phone was noticed after about 16 s.
+
 ## Left to the builder
 
 Component layout and styling within the existing design system.
