@@ -61,3 +61,8 @@ export function pickTeam(players: Player[], playerId: string, team: number, team
   if (!player || !free || (player.team !== null && !canSwitch)) return players;
   return update(players, playerId, { team });
 }
+
+/** What other phones may know about the players. */
+export function publicPlayers(players: Player[]): PublicPlayer[] {
+  return players.map(({ id, name, online, isHost, team }) => ({ id, name, online, isHost, team }));
+}
