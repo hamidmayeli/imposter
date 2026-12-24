@@ -49,7 +49,7 @@
 
 **Files:**
 - Create: `src/multiplayer/transport.ts`, `src/multiplayer/liveness.test.ts`, `src/pages/NetTest.tsx` (temporary)
-- Modify: `src/App.tsx` (temporary route `/net-test`), `package.json`
+- Modify: `src/App.tsx` (temporary, shown for `/?net-test`), `package.json`
 
 **Interfaces (produces):**
 
@@ -106,7 +106,7 @@ test('nobody is stale right after this phone itself was asleep', () => {
   - `onClose` fires at most once per connection. Ignore callbacks after `close()` or `destroy()`, including when `import('peerjs')` resolves late (React StrictMode mounts twice).
   - `joinUrl` returns `<origin><BASE_URL>?join=<roomId>`.
 - [ ] **Step 5:** Run `pnpm test`. Expected: PASS.
-- [ ] **Step 6:** Build `/net-test`. Without `?room=` it hosts and shows a QR code to `/net-test?room=<id>`. Both sides show connection status, a "send" button with a count of messages received, and round-trip time.
+- [ ] **Step 6:** Build the test page at `/?net-test`. Without `?room=` it hosts and shows a QR code to `/?net-test&room=<id>`. Both sides show connection status, a "send" button with a count of messages received, and round-trip time.
 - [ ] **Step 7: The user tests on real phones** using a deployed preview, or `pnpm build && pnpm preview` opened at the computer's LAN address (not `localhost`):
 
 | Check | Expected |

@@ -11,6 +11,7 @@ import ConnectPlay from './pages/connect/Play';
 
 // Temporary connection test
 const NetTest = lazy(() => import('./pages/NetTest'));
+const isNetTest = new URLSearchParams(window.location.search).has('net-test');
 
 function App() {
   return (
@@ -18,13 +19,12 @@ function App() {
       <LanguageProvider>
         <Router>
           <Routes>
-            <Route path="/" element={<Home />} />
+            <Route path="/" element={isNetTest ? <Suspense><NetTest /></Suspense> : <Home />} />
             <Route path="/imposter" element={<ImposterNewGame />} />
             <Route path="/imposter/play" element={<ImposterPlay />} />
             <Route path="/connect" element={<ConnectNewGame />} />
             <Route path="/connect/play" element={<ConnectPlay />} />
             <Route path="/how-to-play/:game" element={<HowToPlay />} />
-            <Route path="/net-test" element={<Suspense><NetTest /></Suspense>} />
           </Routes>
         </Router>
       </LanguageProvider>

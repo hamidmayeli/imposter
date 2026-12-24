@@ -68,7 +68,7 @@ export default function NetTest() {
     return () => clearInterval(id);
   }, []);
 
-  const url = `${window.location.origin}/net-test?room=${roomId}`;
+  const url = `${window.location.origin}/?net-test&room=${roomId}`;
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 p-4">
       <h1>Connection test: {room ? 'guest' : 'host'}</h1>
