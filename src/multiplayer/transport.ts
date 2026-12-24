@@ -1,4 +1,5 @@
 import type { DataConnection, Peer } from 'peerjs';
+import { randomId } from './random';
 
 /** `service`: the matchmaker can't be reached; `not-found`: nobody hosts this room; `unsupported`: no WebRTC. */
 export type NetError = 'service' | 'not-found' | 'unsupported';
@@ -51,12 +52,6 @@ const wasAsleep = (previousCheck: number, now: number) => now - previousCheck > 
 
 export function isStale(lastSeen: number, previousCheck: number, now: number) {
   return !wasAsleep(previousCheck, now) && now - lastSeen > SILENCE_LIMIT;
-}
-
-// crypto.randomUUID is missing on plain-http pages, such as a dev server opened from a phone
-function newRoomId() {
-  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-  return 'imposter-' + Array.from(crypto.getRandomValues(new Uint8Array(16)), n => chars[n % chars.length]).join('');
 }
 
 /** A query on the home page works on any static hosting. */
@@ -131,7 +126,7 @@ export const openHost: OpenHost = handlers => {
   };
 
   const start = (PeerClass: typeof Peer) => {
-    const roomId = newRoomId();
+    const roomId = 'imposter-' + randomId();
     const current = new PeerClass(roomId);
     peer = current;
 
