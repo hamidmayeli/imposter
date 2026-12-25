@@ -11,6 +11,7 @@ import type { View } from '../../multiplayer/protocol';
 import { openHost } from '../../multiplayer/transport';
 import { useStore } from '../../storage';
 import GameView from './GameView';
+import TeamPicker from './TeamPicker';
 import { NameForm, PlayerList, RoomCode } from './parts';
 
 type Game = 'imposter' | 'connect';
@@ -53,13 +54,30 @@ function Room({ session, onRetry }: { session: HostSession; onRetry: (hostName: 
   const [showSettings, setShowSettings] = useState(false);
   useWakeLock(roomId !== null);
 
-  // Reloading would end the game for everyone
+  const question = t('leaveHost');
+
+  // Reloading or going back would end the game for everyone
   useEffect(() => {
     if (!roomId) return;
-    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', ask);
-    return () => window.removeEventListener('beforeunload', ask);
-  }, [roomId]);
+    const askBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', askBeforeUnload);
+    // Going back can't be stopped, so it first only leads from an extra history entry to the same page
+    const guard = () => window.history.pushState(window.history.state, '');
+    const askBeforeBack = () => {
+      if (!window.confirm(question)) return guard();
+      window.removeEventListener('popstate', askBeforeBack); // don't ask again on the way out
+      window.history.back();
+    };
+    guard();
+    window.addEventListener('popstate', askBeforeBack);
+    // no pull-to-refresh, as iOS doesn't ask before reloading
+    document.documentElement.style.overscrollBehaviorY = 'none';
+    return () => {
+      window.removeEventListener('beforeunload', askBeforeUnload);
+      window.removeEventListener('popstate', askBeforeBack);
+      document.documentElement.style.overscrollBehaviorY = '';
+    };
+  }, [roomId, question]);
 
   if (!roomId) {
     return (
@@ -80,7 +98,7 @@ function Room({ session, onRetry }: { session: HostSession; onRetry: (hostName: 
   const inLobby = view.phase === 'lobby';
   return (
     <Screen tone={inLobby ? undefined : view.timer ? 'timer' : 'reveal'}>
-      <TopBar confirmLeave={t('leaveHost')}>
+      <TopBar confirmLeave={question}>
         <button type="button" className="btn" onClick={() => setShowSettings(true)}>{t('settings')}</button>
       </TopBar>
 
@@ -99,6 +117,7 @@ function Room({ session, onRetry }: { session: HostSession; onRetry: (hostName: 
             <>
               <p className="mb-0 font-bold">{t('nextRoundSettings')}</p>
               <RoomCode roomId={roomId} />
+              {view.game === 'connect' && <TeamPicker view={view} onPick={session.pickTeam} />}
               <PlayerList view={view} onRemove={session.removePlayer} />
             </>
           )}

@@ -58,7 +58,8 @@ A was chosen because scanning opens the website, so a new player needs internet 
 **Connect.**
 - Each leader picks a free team, and the host may lead one too. A round needs a connected leader for every team.
 - Leaders see the word, the host starts the turns, then every phone shows the active team, the timer and the gap. Leaders can look at the word again during the round.
-- The active leader or the host can skip the turn.
+- The active leader or the host can skip the turn. Skip is ignored in the first second of a turn, except the round's first, so a double tap can't cost the next team its turn.
+- In the lobby, tapping your own team again gives it up. The host can also do this during a game, from Settings.
 - Someone without a team never receives the word.
 
 **Host controls.** Only the host can change settings, pause, reveal the spy, start the turns or discussion, and start the next round. Changed settings apply from the next round. *(my call)*
@@ -72,7 +73,7 @@ A was chosen because scanning opens the website, so a new player needs internet 
 - People who are offline, or who join during a round, are not dealt into it. They wait for the next round.
 - If a leader's phone is gone for good, the host removes them and someone else can take the team.
 - Phones stay awake while in a room. If the host's phone was asleep when a turn ended, the game moves on one step when it wakes.
-- Closing or reloading the host's page ends the room. The host is asked to confirm first.
+- Closing or reloading the host's page ends the room. The host is asked to confirm first, also when going back. iOS may reload without asking.
 
 **Problems a player can see.** Each has a plain message: can't reach the matchmaker, room not found, room full, removed by the host, game ended, connection lost (retrying), and different app versions (reload the page).
 

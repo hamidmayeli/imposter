@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createFakeNetwork, settle } from './fakeTransport';
 import { createGuestSession, savedName } from './guestSession';
 import { createHostSession } from './hostSession';
-import type { ImposterView } from './protocol';
+import { PROTOCOL, type ImposterView } from './protocol';
 import type { OpenGuest } from './transport';
 
 beforeEach(() => {
@@ -37,7 +37,13 @@ function recorder() {
   const hellos: { token: string }[] = [];
   const open: OpenGuest = (_roomId, handlers) => {
     queueMicrotask(handlers.onOpen);
-    return { send: message => { hellos.push(message as { token: string }); }, close() {} };
+    return {
+      send(message) {
+        hellos.push(message as { token: string });
+        handlers.onMessage({ type: 'view', v: PROTOCOL, view: {} });
+      },
+      close() {},
+    };
   };
   return { hellos, open };
 }
@@ -64,7 +70,8 @@ test('says hello with a remembered token', async () => {
 test('only remembers the latest 5 rooms', async () => {
   const { open } = recorder();
   for (let i = 0; i < 7; i++) {
-    createGuestSession({ roomId: `r${i}`, name: 'Sara', open }).close();
+    createGuestSession({ roomId: `r${i}`, name: 'Sara', open }).start();
+    await settle();
     vi.advanceTimersByTime(1000);
   }
   expect([0, 1, 2, 3, 4, 5, 6].filter(i => savedName(`r${i}`))).toEqual([2, 3, 4, 5, 6]);
@@ -147,6 +154,19 @@ test('an unknown room is reported at once on the first join', async () => {
   guest.start();
   await settle();
   expect(guest.getSnapshot()).toEqual({ status: 'not-found', view: null });
+  expect(savedName('gone')).toBeNull();
+});
+
+test('someone who comes back in a new tab waits for a host who is briefly away', async () => {
+  const { network, enter, hostView } = await room();
+  (await enter()).close();
+  network.failGuests('not-found');
+  const again = await enter();
+  expect(again.getSnapshot().status).toBe('reconnecting');
+  network.failGuests(undefined);
+  await advance(1_000);
+  expect(again.getSnapshot().status).toBe('joined');
+  expect(hostView().players).toHaveLength(2);
 });
 
 test('a view from another version', async () => {

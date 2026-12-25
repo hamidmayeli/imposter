@@ -9,8 +9,12 @@ export type ConnectRound = {
   phase: 'word' | 'turn' | 'gap';
   turn: number; // counts every turn, so that a late skip can't end the next one
   activeTeam: number;
+  turnStartedAt: number;
   timer: Timer | null;
 };
+
+// A tap this soon was meant for the turn before
+const SKIP_GUARD = 1_000;
 
 const leads = (player: Player | undefined, round: ConnectRound) =>
   player?.team != null && player.team <= round.settings.teams;
@@ -22,6 +26,7 @@ const startTurn = (round: ConnectRound, team: number, now: number): ConnectRound
   phase: 'turn',
   turn: round.turn + 1,
   activeTeam: team,
+  turnStartedAt: now,
   timer: startTimer(round.settings.turnDuration * 1000, now, round.timer),
 });
 
@@ -36,7 +41,7 @@ export const connectRules: Rules<ConnectSettings, ConnectRound, ConnectView> = {
       .every(team => players.some(player => player.team === team && player.online)),
 
   start: (_players, settings, word, number) =>
-    ({ number, word, settings, phase: 'word', turn: 0, activeTeam: 1, timer: null }),
+    ({ number, word, settings, phase: 'word', turn: 0, activeTeam: 1, turnStartedAt: 0, timer: null }),
 
   act(round, action, players, now) {
     switch (action.type) {
@@ -44,7 +49,8 @@ export const connectRules: Rules<ConnectSettings, ConnectRound, ConnectView> = {
       case 'skip': {
         const player = players.find(p => p.id === action.playerId);
         const allowed = player?.isHost || player?.team === round.activeTeam;
-        return allowed && round.phase === 'turn' && action.turn === round.turn ? endTurn(round, now) : round;
+        const tooSoon = round.turn > 1 && now - round.turnStartedAt < SKIP_GUARD;
+        return allowed && !tooSoon && round.phase === 'turn' && action.turn === round.turn ? endTurn(round, now) : round;
       }
       case 'togglePause': {
         if (round.phase !== 'turn' || !round.timer) return round;

@@ -56,8 +56,9 @@ function remember(roomId: string, identity: Identity) {
 }
 
 export function createGuestSession({ roomId, name, open }: { roomId: string; name: string; open: OpenGuest }): GuestSession {
-  const token = read(PREFIX + roomId)?.token ?? randomId(32);
-  remember(roomId, { token, name, at: Date.now() });
+  const saved = read(PREFIX + roomId);
+  const token = saved?.token ?? randomId(32);
+  let hasJoined = saved !== null; // now or before
 
   let snapshot: ReturnType<GuestSession['getSnapshot']> = { status: 'connecting', view: null };
   let transport: GuestTransport | null = null; // null between attempts
@@ -101,6 +102,8 @@ export function createGuestSession({ roomId, name, open }: { roomId: string; nam
         const message = isCurrent() ? parseHostMessage(data) : null;
         if (message?.type === 'view') {
           if (message.v !== PROTOCOL) return finish('version');
+          if (!snapshot.view) remember(roomId, { token, name, at: Date.now() });
+          hasJoined = true;
           const { view } = message;
           set('joined', { ...view, timer: view.timer && { ...view.timer, at: Date.now() } });
         } else if (message) {
@@ -112,7 +115,8 @@ export function createGuestSession({ roomId, name, open }: { roomId: string; nam
       },
       onError(error) {
         if (!isCurrent()) return;
-        if (snapshot.view && error !== 'unsupported') reconnect();
+        // the room did exist, so the host may only be away for a moment
+        if (hasJoined && error !== 'unsupported') reconnect();
         else finish(error);
       },
     });

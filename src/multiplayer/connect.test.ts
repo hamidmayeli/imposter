@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { connectRules as rules, type ConnectRound } from './connect';
 import { createFakeNetwork, settle } from './fakeTransport';
@@ -65,6 +66,13 @@ test('a late or repeated skip is ignored', () => {
   expect(skip(next, 'host', 1)).toBe(next);
 });
 
+test('a second tap on Skip does not cost the next team its turn', () => {
+  const next = skip(act(start({ turnGap: 0 }), { type: 'begin' }), 'host', 1);
+  // the button already belongs to turn 2 when the second tap lands
+  expect(act(next, { type: 'skip', playerId: 'host', turn: 2 }, 900)).toBe(next);
+  expect(view(act(next, { type: 'skip', playerId: 'host', turn: 2 }, 1_000))).toMatchObject({ activeTeam: 1, turn: 3 });
+});
+
 test('an old timer cannot end the current turn', () => {
   const round = act(start(), { type: 'begin' });
   const { key } = rules.timer(round)!;
@@ -115,10 +123,32 @@ describe('in a room', () => {
     session.begin();
     vi.advanceTimersByTime(60_500);
     expect(two.view().phase).toBe('gap');
-    vi.advanceTimersByTime(10_500);
+    vi.advanceTimersByTime(12_000);
     expect(view()).toMatchObject({ phase: 'turn', activeTeam: 2 });
     two.send({ type: 'skip', turn: 2 });
     expect(view().phase).toBe('gap');
+  });
+
+  test('a turn that ran out while the host was asleep ends as soon as the phone wakes', async () => {
+    const { session, enter, view } = await open(2);
+    session.pickTeam(1);
+    enter('two', 2);
+    session.nextRound();
+    session.begin();
+    vi.setSystemTime(Date.now() + 300_000); // the phone sleeps, and its timers with it
+    document.dispatchEvent(new Event('visibilitychange'));
+    vi.advanceTimersByTime(10);
+    expect(view()).toMatchObject({ phase: 'gap', nextTeam: 2 });
+  });
+
+  test('the host can give up or change team during a round', async () => {
+    const { session, enter, view } = await open(2);
+    session.pickTeam(1);
+    enter('two', 2);
+    session.nextRound();
+    session.pickTeam(1);
+    expect(view().players[0].team).toBeNull();
+    expect(view().card).toBeNull();
   });
 
   test('a replacement leader gets the word', async () => {

@@ -50,7 +50,7 @@ function Room({ roomId, name }: { roomId: string; name: string }) {
       <Screen>
         <TopBar />
         <p className="panel mt-8 p-6" role="alert">{t(problems[status])}</p>
-        {(status === 'lost' || status === 'service') && (
+        {(status === 'lost' || status === 'service' || status === 'not-found') && (
           <button type="button" className="btn btn-accent btn-lg" onClick={session.retry}>{t('tryAgain')}</button>
         )}
       </Screen>

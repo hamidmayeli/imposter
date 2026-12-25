@@ -312,6 +312,18 @@ describe('Connect', () => {
     expect(sara.cardText()).toBe(word);
   });
 
+  test('a wrong team can be undone, by the host even after the first round', async () => {
+    const { hamid, sara } = await table();
+    await sara.tap(/Team 2/);
+    expect(sara.getByRole('button', { name: 'Team 2' }).getAttribute('aria-pressed')).toBe('false');
+    await sara.tap('Team 2');
+    await hamid.tap('Start Game');
+    await hamid.tap('Settings');
+    await hamid.tap(/Team 1/);
+    expect(hamid.card()).toBeNull();
+    expect((await guest('Ali')).has('Team 1')).toBe(true);
+  });
+
   test('someone without a team sees no word, and can take over a free one', async () => {
     const { hamid } = await table();
     await hamid.tap('Start Game');
@@ -324,10 +336,46 @@ describe('Connect', () => {
   });
 });
 
+describe("the browser's Back button on the host's phone", () => {
+  async function openRoom() {
+    window.history.pushState(null, '', '/imposter');
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: "Everyone's own phone" }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start Game' }));
+    fireEvent.change(await screen.findByLabelText('Your name'), { target: { value: 'Hamid' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Open the room' }));
+    await screen.findByRole('heading', { name: 'Scan to join' });
+  }
+  const back = () => act(async () => {
+    window.history.back();
+    await new Promise(resolve => setTimeout(resolve, 50));
+  });
+
+  test('asks first, every time', async () => {
+    await openRoom();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await back();
+    await back();
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('heading', { name: 'Scan to join' })).toBeTruthy();
+    expect(network.destroyed).toEqual([]);
+  });
+
+  test('ends the game when confirmed', async () => {
+    await openRoom();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await back();
+    await wait();
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(network.destroyed).toEqual(['room-1']);
+    expect(window.location.pathname).toBe('/imposter');
+  });
+});
+
 describe('problems', () => {
   test.each([
     ['service', "Couldn't connect.", true],
-    ['not-found', "This room isn't open any more.", false],
+    ['not-found', "This room isn't open any more.", true],
     ['unsupported', "This browser can't connect", false],
   ] as const)('joining: %s', async (error, message, retry) => {
     network.failGuests(error);

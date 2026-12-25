@@ -55,8 +55,10 @@ export function remove(players: Player[], playerId: string) {
   return players.filter(player => player.id !== playerId);
 }
 
+/** Picking your own team again gives it up. */
 export function pickTeam(players: Player[], playerId: string, team: number, teams: number, canSwitch: boolean) {
   const player = players.find(p => p.id === playerId);
+  if (player?.team === team) return canSwitch ? update(players, playerId, { team: null }) : players;
   const free = team >= 1 && team <= teams && !players.some(p => p.team === team);
   if (!player || !free || (player.team !== null && !canSwitch)) return players;
   return update(players, playerId, { team });

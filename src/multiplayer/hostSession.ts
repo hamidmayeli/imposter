@@ -74,6 +74,9 @@ export function createHostSession({ game, settings: initialSettings, pool, hostN
     expireTimer = setTimeout(() => act({ type: 'expire', key }), timer.endsAt - Date.now() + EXPIRE_GRACE);
   };
 
+  // A sleeping phone's timers stand still, so look at the clock again when it wakes
+  document.addEventListener('visibilitychange', schedule);
+
   const changed = () => {
     if (ended) return;
     schedule();
@@ -146,7 +149,7 @@ export function createHostSession({ game, settings: initialSettings, pool, hostN
   });
 
   const choose = (playerId: string, team: number) => {
-    if ('teams' in settings) setPlayers(pickTeam(players, playerId, team, settings.teams, round === null));
+    if ('teams' in settings) setPlayers(pickTeam(players, playerId, team, settings.teams, round === null || playerId === hostId));
   };
 
   const freeOldTeams = () => {
@@ -193,6 +196,7 @@ export function createHostSession({ game, settings: initialSettings, pool, hostN
       for (const player of players) if (player.connId) send(player.connId, { type: 'ended' });
       ended = true;
       clearTimeout(expireTimer);
+      document.removeEventListener('visibilitychange', schedule);
       transport.destroy();
     },
   };

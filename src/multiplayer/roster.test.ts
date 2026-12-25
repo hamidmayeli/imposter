@@ -62,6 +62,13 @@ test('switching teams needs canSwitch', () => {
   expect(pickTeam(picked, players[0].id, 2, 2, true)[0].team).toBe(2);
 });
 
+test('picking your own team again gives it up', () => {
+  const picked = pickTeam(room('Ali'), 'x', 1, 2, true);
+  const mine = pickTeam(picked, picked[0].id, 1, 2, true);
+  expect(pickTeam(mine, mine[0].id, 1, 2, false)[0].team).toBe(1);
+  expect(pickTeam(mine, mine[0].id, 1, 2, true)[0].team).toBeNull();
+});
+
 test('removes a player', () => {
   const players = room('Ali', 'Sara');
   expect(remove(players, players[0].id).map(p => p.name)).toEqual(['Sara']);
