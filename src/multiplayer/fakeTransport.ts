@@ -19,7 +19,7 @@ export function createFakeNetwork() {
   const destroyed: string[] = [];
 
   const openHost: OpenHost = handlers => {
-    const roomId = String(100_000 + ++rooms);
+    const roomId = String(100_000_000 + ++rooms);
     let over = false;
     queueMicrotask(() => {
       if (over) return;

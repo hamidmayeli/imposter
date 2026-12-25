@@ -23,7 +23,7 @@ async function open(pool = ['one', 'two', 'three', 'four', 'five']) {
 
 test('opens a room with the host in it', async () => {
   const { session, view } = await open();
-  expect(session.getSnapshot()).toMatchObject({ status: 'open', roomId: '100001' });
+  expect(session.getSnapshot()).toMatchObject({ status: 'open', roomId: '100000001' });
   expect(view().players).toMatchObject([{ name: 'Hamid', isHost: true, online: true }]);
   expect(session.getSnapshot()).toBe(session.getSnapshot());
 });
@@ -157,5 +157,5 @@ test('end tells everyone', async () => {
   const phones = [enter('sara'), enter('ali')];
   session.end();
   for (const phone of phones) expect(phone.last()).toEqual({ type: 'ended' });
-  expect(network.destroyed).toEqual(['100001']);
+  expect(network.destroyed).toEqual(['100000001']);
 });

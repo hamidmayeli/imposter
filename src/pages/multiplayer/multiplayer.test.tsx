@@ -73,7 +73,7 @@ async function host(game: 'imposter' | 'connect', state?: unknown) {
 
 async function guest(name: string) {
   for (const key of Object.keys(localStorage)) if (key.startsWith('imposter.room.')) localStorage.removeItem(key);
-  const p = phone(<Join roomId="100001" />, { pathname: '/' });
+  const p = phone(<Join roomId="100000001" />, { pathname: '/' });
   await giveName(p, name, 'Join');
   return p;
 }
@@ -110,22 +110,22 @@ describe('setup', () => {
     expect(window.location.pathname).toBe('/imposter/host');
   });
 
-  test('a room code typed on the home page leads to the name form', async () => {
+  test.each(['100000001', '100 000 001', '۱۰۰ ۰۰۰ ۰۰۱'])('a room code typed on the home page as %s leads to the name form', async typed => {
     window.history.replaceState(null, '', '/');
     render(<App />);
     const input = screen.getByLabelText<HTMLInputElement>('Got a room code?');
     const join = screen.getByRole<HTMLButtonElement>('button', { name: 'Join' });
-    fireEvent.change(input, { target: { value: '10000' } });
+    fireEvent.change(input, { target: { value: '100 000 00' } });
     expect(join.disabled).toBe(true);
-    fireEvent.change(input, { target: { value: '۱۰۰ ۰۰۱' } });
-    expect(input.value).toBe('100001');
+    fireEvent.change(input, { target: { value: typed } });
+    expect(input.value).toBe(typed);
     fireEvent.click(join);
     expect(await screen.findByLabelText('Your name')).toBeTruthy();
-    expect(window.location.search).toBe('?join=100001');
+    expect(window.location.search).toBe('?join=100000001');
   });
 
   test('a join link on the home page asks for a name', async () => {
-    window.history.replaceState(null, '', '/?join=100001');
+    window.history.replaceState(null, '', '/?join=100000001');
     render(<App />);
     expect(await screen.findByRole('button', { name: 'Join' })).toBeTruthy();
   });
@@ -140,8 +140,8 @@ describe('Imposter', () => {
   test('the lobby shows the code and who is here', async () => {
     const { hamid, sara } = await table();
     expect(hamid.container.querySelector('svg[role="img"]')).toBeTruthy();
-    expect(hamid.getByText('Room code').parentElement!.textContent).toContain('100001');
-    expect(hamid.getByRole('link', { name: 'https://example.com/?join=100001' })).toBeTruthy();
+    expect(hamid.getByText('Room code').parentElement!.textContent).toContain('100 000 001');
+    expect(hamid.getByRole('link', { name: 'https://example.com/?join=100000001' })).toBeTruthy();
     for (const p of [hamid, sara]) {
       expect(p.getAllByRole('listitem').map(item => item.querySelector('bdi')!.textContent)).toEqual(['Hamid', 'Sara', 'Ali']);
     }
@@ -221,7 +221,7 @@ describe('Imposter', () => {
     const sara = await guest('Sara');
     sara.unmount();
     expect(hamid.text()).toContain('offline');
-    const again = phone(<Join roomId="100001" />, { pathname: '/' });
+    const again = phone(<Join roomId="100000001" />, { pathname: '/' });
     await wait();
     expect(again.text()).toContain('Waiting for the host');
     expect(hamid.text()).not.toContain('offline');
@@ -388,7 +388,7 @@ describe("the browser's Back button on the host's phone", () => {
       await new Promise(resolve => setTimeout(resolve, 50));
     });
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(network.destroyed).toEqual(['100001']);
+    expect(network.destroyed).toEqual(['100000001']);
     expect(window.location.pathname).toBe('/imposter');
   });
 });

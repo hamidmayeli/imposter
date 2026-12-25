@@ -1,21 +1,24 @@
 import { expect, test } from 'vitest';
-import { newRoomCode, parseRoomCode } from './roomCode';
+import { groupsOf, newRoomCode, parseRoomCode } from './roomCode';
 
-test('a room code is 6 digits and does not start with 0', () => {
+test('a room code is 9 digits and does not start with 0', () => {
   const codes = Array.from({ length: 200 }, newRoomCode);
-  for (const code of codes) expect(code).toMatch(/^[1-9]\d{5}$/);
-  expect(new Set(codes).size).toBeGreaterThan(190);
+  for (const code of codes) expect(code).toMatch(/^[1-9]\d{8}$/);
+  expect(new Set(codes).size).toBe(200);
+});
+
+test('is shown in groups of three', () => {
+  expect(groupsOf('482913057')).toEqual(['482', '913', '057']);
 });
 
 test.each([
-  ['482913', '482913'],
-  [' 482 913 ', '482913'],
-  ['482-913', '482913'],
-  ['۴۸۲۹۱۳', '482913'], // Farsi keyboard
-  ['٤٨٢٩١٣', '482913'], // Arabic keyboard
-  ['4829135', '482913'],
-  ['48a', '48'],
-  ['', ''],
-])('reads %j as %j', (typed, code) => {
-  expect(parseRoomCode(typed)).toBe(code);
+  '482913057', '482 913 057', ' 482  913 057 ', '482-913-057', '4829 13057',
+  '۴۸۲ ۹۱۳ ۰۵۷', // Farsi keyboard
+  '٤٨٢٩١٣٠٥٧',   // Arabic keyboard
+])('accepts %j', typed => {
+  expect(parseRoomCode(typed)).toBe('482913057');
+});
+
+test.each(['', '482 913 05', '482 913 0571', '482 913 o57'])('does not accept %j', typed => {
+  expect(parseRoomCode(typed)).toBeNull();
 });

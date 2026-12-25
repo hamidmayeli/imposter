@@ -4,7 +4,7 @@ import { useT } from '../i18n/texts';
 import { useNum } from '../i18n/format';
 import { useLanguage } from '../i18n/useLanguage';
 import { themes, useTheme } from '../theme/useTheme';
-import { CODE_LENGTH, parseRoomCode } from '../multiplayer/roomCode';
+import { parseRoomCode } from '../multiplayer/roomCode';
 import { Screen } from '../components/ui';
 import { BubbleIcon, MaskIcon } from '../components/icons';
 
@@ -79,18 +79,19 @@ export default function Home() {
 function JoinForm() {
   const t = useT();
   const navigate = useNavigate();
-  const [code, setCode] = useState('');
+  const [text, setText] = useState('');
+  const code = parseRoomCode(text);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (code.length === CODE_LENGTH) void navigate(`/?join=${code}`);
+    if (code) void navigate(`/?join=${code}`);
   };
   return (
     <form className="mx-auto mt-8 w-full max-w-md" onSubmit={submit}>
       <label className="tag mb-2 block" htmlFor="room-code">{t('haveCode')}</label>
       <div className="flex gap-3">
-        <input id="room-code" className="panel heading min-w-0 flex-1 px-4 text-2xl tracking-widest" dir="ltr"
-          inputMode="numeric" autoComplete="off" value={code} onChange={event => setCode(parseRoomCode(event.target.value))} />
-        <button type="submit" className="btn btn-primary" disabled={code.length !== CODE_LENGTH}>{t('join')}</button>
+        <input id="room-code" className="panel heading min-w-0 flex-1 px-4 text-2xl" dir="ltr"
+          inputMode="numeric" autoComplete="off" maxLength={20} placeholder="··· ··· ···" value={text} onChange={event => setText(event.target.value)} />
+        <button type="submit" className="btn btn-primary" disabled={!code}>{t('join')}</button>
       </div>
     </form>
   );

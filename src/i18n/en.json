@@ -123,7 +123,7 @@
   "needLeaders": "Every team needs a connected leader.",
   "yourTurn": "Your team's turn",
   "ownPhonesSteps": [
-    "On the setup page, choose \"Everyone's own phone\" and open the room.",
+    "On the setup page, choose \"Everyone's own phone\" and open the room. Only share its code with people you are playing with.",
     "The others scan the QR code with their camera, or type the room code on the home page, and enter a name. In Connect, only one leader per team joins.",
     "Use the same WiFi, with internet access. Keep the game open on the host's phone."
   ],

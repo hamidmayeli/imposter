@@ -53,7 +53,7 @@ pnpm run build
 
 **One shared phone** is the default. The phone is passed around, and it works offline.
 
-**Everyone's own phone:** one player opens a room and the others scan its QR code, or type its 6-digit room code on the home page. In Connect, one leader per team joins.
+**Everyone's own phone:** one player opens a room and the others scan its QR code, or type its 9-digit room code on the home page. In Connect, one leader per team joins.
 
 - There is no backend of our own. The free public [PeerJS](https://peerjs.com) service introduces the phones, then the game runs on the host's phone and data goes directly between phones, encrypted.
 - Joining needs internet access. On networks that keep phones apart, the encrypted data may go through PeerJS's public relays.

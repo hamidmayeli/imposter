@@ -4,6 +4,7 @@ import RoundTimer from '../../components/RoundTimer';
 import { MaskIcon } from '../../components/icons';
 import { useT } from '../../i18n/texts';
 import { useNum } from '../../i18n/format';
+import { groupsOf } from '../../multiplayer/roomCode';
 import { joinUrl } from '../../multiplayer/transport';
 import type { Card, TimerView, View } from '../../multiplayer/protocol';
 import { useTheme } from '../../theme/useTheme';
@@ -38,7 +39,7 @@ export function RoomCode({ roomId }: { roomId: string }) {
       </div>
       <p className="mt-3 mb-0">
         <span className="tag block">{t('roomCode')}</span>
-        <span className="heading text-4xl tracking-widest" dir="ltr">{num(Number(roomId))}</span>
+        <span className="heading text-4xl" dir="ltr">{groupsOf(roomId).map(group => num(Number(group), 3)).join(' ')}</span>
       </p>
       <a href={url} target="_blank" rel="noreferrer" dir="ltr" className="mt-2 inline-block text-sm break-all">{url}</a>
     </section>
