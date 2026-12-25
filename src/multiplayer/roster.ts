@@ -66,3 +66,9 @@ export function pickTeam(players: Player[], playerId: string, team: number, team
 export function publicPlayers(players: Player[]): PublicPlayer[] {
   return players.map(({ id, name, online, isHost, team }) => ({ id, name, online, isHost, team }));
 }
+
+/** Frees the leaders of teams that no longer exist. */
+export function limitTeams(players: Player[], teams: number) {
+  if (!players.some(player => player.team !== null && player.team > teams)) return players;
+  return players.map(player => (player.team !== null && player.team > teams ? { ...player, team: null } : player));
+}

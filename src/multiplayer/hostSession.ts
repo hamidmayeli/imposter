@@ -1,8 +1,9 @@
 import { drawWord } from '../game/words';
+import { connectRules } from './connect';
 import { imposterRules } from './imposter';
 import { parseClientMessage, PROTOCOL, type ConnectSettings, type HostMessage, type ImposterSettings, type RejectReason, type View } from './protocol';
 import { randomId } from './random';
-import { disconnect, join, pickTeam, remove, type Player } from './roster';
+import { disconnect, join, limitTeams, pickTeam, remove, type Player } from './roster';
 import type { GameAction, Rules } from './rules';
 import type { NetError, OpenHost } from './transport';
 
@@ -39,8 +40,7 @@ export function createHostSession({ game, settings: initialSettings, pool, hostN
   hostName: string;
   open: OpenHost;
 }): HostSession {
-  if (game !== 'imposter') throw new Error(`${game} can't be hosted yet`);
-  const rules = imposterRules as AnyRules;
+  const rules = (game === 'imposter' ? imposterRules : connectRules) as AnyRules;
 
   let status: HostStatus = 'opening';
   let roomId: string | null = null;
@@ -149,6 +149,10 @@ export function createHostSession({ game, settings: initialSettings, pool, hostN
     if ('teams' in settings) setPlayers(pickTeam(players, playerId, team, settings.teams, round === null));
   };
 
+  const freeOldTeams = () => {
+    if ('teams' in settings) players = limitTeams(players, settings.teams);
+  };
+
   return {
     subscribe(listener) {
       listeners.add(listener);
@@ -157,10 +161,12 @@ export function createHostSession({ game, settings: initialSettings, pool, hostN
     getSnapshot: () => snapshot,
     setSettings(next) {
       settings = next;
+      if (round === null) freeOldTeams();
       changed();
     },
     nextRound() {
       if (!rules.canStart(players, settings)) return;
+      freeOldTeams();
       const draw = drawWord(pool, usedWords);
       usedWords = draw.usedWords;
       round = rules.start(players, settings, draw.word, ++roundNumber, Date.now());
