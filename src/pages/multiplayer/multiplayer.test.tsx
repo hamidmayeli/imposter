@@ -15,7 +15,7 @@ import Join from './Join';
 
 let network: ReturnType<typeof createFakeNetwork>;
 vi.mock('../../multiplayer/transport', () => ({
-  openHost: ((handlers, roomId) => network.openHost(handlers, roomId)) satisfies OpenHost,
+  openHost: ((handlers) => network.openHost(handlers)) satisfies OpenHost,
   openGuest: ((roomId, handlers) => network.openGuest(roomId, handlers)) satisfies OpenGuest,
   joinUrl: (roomId: string) => `https://example.com/?join=${roomId}`,
 }));
@@ -23,7 +23,6 @@ vi.mock('../../multiplayer/transport', () => ({
 beforeEach(() => {
   network = createFakeNetwork();
   localStorage.clear();
-  sessionStorage.clear();
   localStorage.setItem('imposter.language', 'en');
   HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.open = true; };
   HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) {
@@ -39,7 +38,7 @@ afterEach(() => {
 
 const wait = (work: () => void = () => {}) => act(async () => { work(); await settle(); });
 
-function phone(page: React.ReactNode, entry: { pathname: string; state?: unknown; key?: string }) {
+function phone(page: React.ReactNode, entry: { pathname: string; state?: unknown }) {
   const { container, unmount } = render(
     <ThemeProvider>
       <LanguageProvider>
@@ -376,38 +375,6 @@ describe("the browser's Back button on the host's phone", () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(network.destroyed).toEqual(['room-1']);
     expect(window.location.pathname).toBe('/imposter');
-  });
-});
-
-describe("reloading the host's page", () => {
-  const entry = { pathname: '/imposter/host', key: 'visit-1' };
-  async function reload(next = entry) {
-    const before = phone(<Host game="imposter" />, entry);
-    await giveName(before, 'Hamid', 'Open the room');
-    const kept = { ...sessionStorage };
-    before.unmount(); // unlike a real reload, this ends the room
-    Object.entries(kept).forEach(([key, value]) => sessionStorage.setItem(key, value as string));
-    const after = phone(<Host game="imposter" />, next);
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
-    return after;
-  }
-
-  test('reopens the same room without asking for a name', async () => {
-    const hamid = await reload();
-    expect(hamid.getByRole('link', { name: 'https://example.com/?join=room-1' })).toBeTruthy();
-    expect(hamid.text()).toContain('Hamid');
-  });
-
-  test('a new game does not bring the old room back', async () => {
-    const hamid = await reload({ ...entry, key: 'visit-2' });
-    expect(hamid.getByLabelText('Your name')).toBeTruthy();
-  });
-
-  test("shows no browser warning", async () => {
-    await host('imposter');
-    const event = new Event('beforeunload', { cancelable: true });
-    window.dispatchEvent(event);
-    expect(event.defaultPrevented).toBe(false);
   });
 });
 

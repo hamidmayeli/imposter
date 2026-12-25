@@ -28,59 +28,36 @@ export interface HostSession {
   end(): void;
 }
 
-/** Everything needed to go on after the host's page was reloaded. Holds every secret, so it must stay on this phone. */
-export type SavedRoom = {
-  game: 'imposter' | 'connect';
-  settings: ImposterSettings | ConnectSettings;
-  pool: string[];
-  roomId: string;
-  players: Player[];
-  round: unknown;
-  roundNumber: number;
-  usedWords: string[];
-  removedTokens: string[];
-};
-
-type NewRoom = Pick<SavedRoom, 'game' | 'settings' | 'pool'> & { hostName: string; saved?: undefined };
-
 // RoundTimer notices the end up to 200 ms late; without this it would vanish before its final beep
 const EXPIRE_GRACE = 300;
 
 type AnyRules = Rules<unknown, unknown, View>;
 
-function newPlayers(hostName: string) {
-  const result = join([], { token: randomId(), name: hostName, connId: null, isHost: true });
-  if (result === 'full') throw new Error('unreachable');
-  return result.players;
-}
-
-/** Guests come back by themselves. */
-const waitForGuests = (players: Player[]) =>
-  players.map(player => (player.isHost ? player : { ...player, online: false, connId: null }));
-
-export function createHostSession(options: (NewRoom | { saved: SavedRoom }) & {
+export function createHostSession({ game, settings: initialSettings, pool, hostName, open }: {
+  game: 'imposter' | 'connect';
+  settings: ImposterSettings | ConnectSettings;
+  pool: string[];
+  hostName: string;
   open: OpenHost;
-  /** Called after every change, and with null when the room is over. */
-  save?: (room: SavedRoom | null) => void;
 }): HostSession {
-  const { open, save } = options;
-  const saved = options.saved;
-  const { game, pool } = options.saved ?? options;
   const rules = (game === 'imposter' ? imposterRules : connectRules) as AnyRules;
 
   let status: HostStatus = 'opening';
   let roomId: string | null = null;
-  let settings = (options.saved ?? options).settings;
-  let players = options.saved ? waitForGuests(options.saved.players) : newPlayers(options.hostName);
-  let round: unknown = saved?.round ?? null;
-  let roundNumber = saved?.roundNumber ?? 0;
-  let usedWords = saved?.usedWords ?? [];
+  let settings = initialSettings;
+  let players: Player[] = [];
+  let round: unknown = null;
+  let roundNumber = 0;
+  let usedWords: string[] = [];
   let expireTimer: ReturnType<typeof setTimeout> | undefined;
   let ended = false;
-  const removedTokens = new Set(saved?.removedTokens);
+  const removedTokens = new Set<string>();
   const listeners = new Set<() => void>();
 
-  const hostId = players.find(player => player.isHost)!.id;
+  const host = join([], { token: randomId(), name: hostName, connId: null, isHost: true });
+  if (host === 'full') throw new Error('unreachable');
+  players = host.players;
+  const hostId = host.player.id;
 
   const viewFor = (playerId: string, now: number) =>
     rules.view({ round, players, settings, wordsUsed: usedWords.length, wordsTotal: pool.length }, playerId, now);
@@ -105,7 +82,6 @@ export function createHostSession(options: (NewRoom | { saved: SavedRoom }) & {
     schedule();
     const now = Date.now();
     snapshot = makeSnapshot();
-    if (roomId) save?.({ game, settings, pool, roomId, players, round, roundNumber, usedWords, removedTokens: [...removedTokens] });
     for (const player of players) {
       if (player.connId) send(player.connId, { type: 'view', v: PROTOCOL, view: viewFor(player.id, now) });
     }
@@ -170,7 +146,7 @@ export function createHostSession(options: (NewRoom | { saved: SavedRoom }) & {
           return setPlayers(remove(players, player.id));
       }
     },
-  }, saved?.roomId);
+  });
 
   const choose = (playerId: string, team: number) => {
     if ('teams' in settings) setPlayers(pickTeam(players, playerId, team, settings.teams, round === null || playerId === hostId));
@@ -221,7 +197,6 @@ export function createHostSession(options: (NewRoom | { saved: SavedRoom }) & {
       ended = true;
       clearTimeout(expireTimer);
       document.removeEventListener('visibilitychange', schedule);
-      if (roomId) save?.(null);
       transport.destroy();
     },
   };

@@ -19,8 +19,7 @@ export interface HostHandlers {
   onError(error: NetError): void;
 }
 
-/** With a `roomId`, opens that room again after a reload. */
-export type OpenHost = (handlers: HostHandlers, roomId?: string) => HostTransport;
+export type OpenHost = (handlers: HostHandlers) => HostTransport;
 
 export interface GuestTransport {
   send(message: unknown): void;
@@ -41,7 +40,6 @@ const PING_EVERY = 5_000;
 const SILENCE_LIMIT = 15_000;
 const SLEEP_LIMIT = 10_000;
 const OPEN_TIMEOUT = 15_000;
-const REOPEN_EVERY = 1_000;
 const RECONNECT_EVERY = 2_000;
 const FLUSH_TIME = 500;
 
@@ -87,7 +85,7 @@ function watch(connection: DataConnection, onSilent: () => void) {
   };
 }
 
-export const openHost: OpenHost = (handlers, reopen) => {
+export const openHost: OpenHost = handlers => {
   const connections = new Map<string, { connection: DataConnection; stop: () => void }>();
   let peer: Peer | undefined;
   let over = false;
@@ -98,7 +96,6 @@ export const openHost: OpenHost = (handlers, reopen) => {
     if (over) return;
     over = true;
     clearTimeout(openTimer);
-    clearTimeout(reconnectTimer);
     peer?.destroy();
     handlers.onError(error);
   };
@@ -129,7 +126,7 @@ export const openHost: OpenHost = (handlers, reopen) => {
   };
 
   const start = (PeerClass: typeof Peer) => {
-    const roomId = reopen ?? 'imposter-' + randomId();
+    const roomId = 'imposter-' + randomId();
     const current = new PeerClass(roomId);
     peer = current;
 
@@ -144,9 +141,7 @@ export const openHost: OpenHost = (handlers, reopen) => {
       if (over || ready || peer !== current) return; // once open, players stay connected without the matchmaker
       if (error.type === 'unavailable-id') {
         current.destroy();
-        // the matchmaker may not have noticed yet that the page before the reload is gone
-        if (reopen) reconnectTimer = setTimeout(() => { if (!over) start(PeerClass); }, REOPEN_EVERY);
-        else start(PeerClass);
+        start(PeerClass);
       } else {
         fail(toNetError(error.type));
       }
