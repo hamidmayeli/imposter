@@ -101,7 +101,8 @@ export function createGuestSession({ roomId, name, open }: { roomId: string; nam
         const message = isCurrent() ? parseHostMessage(data) : null;
         if (message?.type === 'view') {
           if (message.v !== PROTOCOL) return finish('version');
-          set('joined', message.view);
+          const { view } = message;
+          set('joined', { ...view, timer: view.timer && { ...view.timer, at: Date.now() } });
         } else if (message) {
           finish(message.type === 'ended' ? 'ended' : message.reason);
         }

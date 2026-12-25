@@ -5,8 +5,11 @@ export type ImposterSettings = { duration: number }; // minutes
 export type ConnectSettings = { teams: number; turnDuration: number; turnGap: number }; // seconds
 
 export type PublicPlayer = { id: string; name: string; online: boolean; isHost: boolean; team: number | null };
-/** A new `key` means that the countdown starts afresh from `remainingMs`. */
-export type TimerView = { key: number; remainingMs: number; paused: boolean };
+/**
+ * A new `key` means that the countdown starts afresh. `at` is when `remainingMs` was true, by this phone's own clock:
+ * phones' clocks differ, so a guest replaces it on arrival.
+ */
+export type TimerView = { key: number; remainingMs: number; paused: boolean; at: number };
 export type Card = { kind: 'word'; word: string } | { kind: 'spy' };
 
 type ViewBase = {

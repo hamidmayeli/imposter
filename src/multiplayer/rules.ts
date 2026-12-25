@@ -52,5 +52,5 @@ export function togglePause(timer: Timer, now: number): Timer {
 export function timerView(timer: Timer | null, now: number): TimerView | null {
   if (!timer) return null;
   const remainingMs = msLeft(timer, now);
-  return { key: timer.key, remainingMs, paused: timer.endsAt === null && remainingMs > 0 };
+  return { key: timer.key, remainingMs, paused: timer.endsAt === null && remainingMs > 0, at: now };
 }

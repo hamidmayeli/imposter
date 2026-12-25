@@ -1,0 +1,304 @@
+// @vitest-environment jsdom
+// Several phones on one page: each is rendered on its own and connected through a fake network.
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import App from '../../App';
+import en from '../../i18n/en.json';
+import fa from '../../i18n/fa.json';
+import { LanguageProvider } from '../../i18n/LanguageContext';
+import { createFakeNetwork, settle } from '../../multiplayer/fakeTransport';
+import type { OpenGuest, OpenHost } from '../../multiplayer/transport';
+import { ThemeProvider } from '../../theme/ThemeContext';
+import Host from './Host';
+import Join from './Join';
+
+let network: ReturnType<typeof createFakeNetwork>;
+vi.mock('../../multiplayer/transport', () => ({
+  openHost: ((handlers) => network.openHost(handlers)) satisfies OpenHost,
+  openGuest: ((roomId, handlers) => network.openGuest(roomId, handlers)) satisfies OpenGuest,
+  joinUrl: (roomId: string) => `https://example.com/?join=${roomId}`,
+}));
+
+beforeEach(() => {
+  network = createFakeNetwork();
+  localStorage.clear();
+  localStorage.setItem('imposter.language', 'en');
+  HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.open = true; };
+  HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) {
+    this.open = false;
+    this.dispatchEvent(new Event('close'));
+  };
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+const wait = (work: () => void = () => {}) => act(async () => { work(); await settle(); });
+
+function phone(page: React.ReactNode, entry: { pathname: string; state?: unknown }) {
+  const { container, unmount } = render(
+    <ThemeProvider>
+      <LanguageProvider>
+        <MemoryRouter initialEntries={[entry]}>{page}</MemoryRouter>
+      </LanguageProvider>
+    </ThemeProvider>,
+    { container: document.body.appendChild(document.createElement('div')) },
+  );
+  const ui = within(container);
+  return {
+    ...ui, container, unmount,
+    text: () => container.textContent!,
+    has: (name: string | RegExp) => ui.queryByRole('button', { name }) !== null,
+    tap: (name: string | RegExp) => wait(() => { fireEvent.click(ui.getByRole('button', { name })); }),
+    card: () => container.querySelector<HTMLButtonElement>('.reveal-card')!,
+    flip: () => wait(() => { fireEvent.click(container.querySelector('.reveal-card')!); }),
+    cardText: () => container.querySelector('.reveal-card .heading')!.textContent!,
+  };
+}
+type Phone = ReturnType<typeof phone>;
+
+async function giveName(p: Phone, name: string, button: string) {
+  fireEvent.change(p.getByLabelText('Your name'), { target: { value: name } });
+  await p.tap(button);
+}
+
+async function host(game: 'imposter' | 'connect', state?: unknown) {
+  const p = phone(<Host game={game} />, { pathname: `/${game}/host`, state });
+  await giveName(p, 'Hamid', 'Open the room');
+  return p;
+}
+
+async function guest(name: string) {
+  for (const key of Object.keys(localStorage)) if (key.startsWith('imposter.room.')) localStorage.removeItem(key);
+  const p = phone(<Join roomId="room-1" />, { pathname: '/' });
+  await giveName(p, name, 'Join');
+  return p;
+}
+
+test('both languages have the same keys', () => {
+  expect(Object.keys(fa).sort()).toEqual(Object.keys(en).sort());
+});
+
+describe('setup', () => {
+  const openSetup = (game: string) => {
+    window.history.replaceState(null, '', `/${game}`);
+    render(<App />);
+  };
+
+  test('one shared phone is preselected', () => {
+    openSetup('imposter');
+    expect(screen.getByRole('button', { name: 'One shared phone' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('group', { name: 'Number of players' })).toBeTruthy();
+  });
+
+  test('own phones hides the number of players and leads to the name form', async () => {
+    openSetup('imposter');
+    fireEvent.click(screen.getByRole('button', { name: "Everyone's own phone" }));
+    expect(screen.queryByRole('group', { name: 'Number of players' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Start Game' }));
+    expect(await screen.findByLabelText('Your name')).toBeTruthy();
+    expect(window.location.pathname).toBe('/imposter/host');
+  });
+
+  test('a join link on the home page asks for a name', async () => {
+    window.history.replaceState(null, '', '/?join=room-1');
+    render(<App />);
+    expect(await screen.findByRole('button', { name: 'Join' })).toBeTruthy();
+  });
+});
+
+describe('Imposter', () => {
+  async function table() {
+    const phones = [await host('imposter', { duration: 5, categories: [] }), await guest('Sara'), await guest('Ali')];
+    return { phones, hamid: phones[0], sara: phones[1], ali: phones[2] };
+  }
+
+  test('the lobby shows the code and who is here', async () => {
+    const { hamid, sara } = await table();
+    expect(hamid.container.querySelector('svg[role="img"]')).toBeTruthy();
+    expect(hamid.getByRole('link', { name: 'https://example.com/?join=room-1' })).toBeTruthy();
+    for (const p of [hamid, sara]) {
+      expect(p.getAllByRole('listitem').map(item => item.querySelector('bdi')!.textContent)).toEqual(['Hamid', 'Sara', 'Ali']);
+    }
+  });
+
+  test('a full round on three phones', async () => {
+    const { phones, hamid } = await table();
+    await hamid.tap('Start Game');
+    const cards: string[] = [];
+    for (const p of phones) {
+      expect(p.cardText()).toBe('Tap to reveal');
+      await p.flip();
+      cards.push(p.container.querySelector('.reveal-card .text-5xl')?.textContent ?? p.cardText());
+    }
+    expect(cards.filter(text => text === 'You are the SPY')).toHaveLength(1);
+    expect(new Set(cards).size).toBe(2);
+    for (const p of phones) expect(p.container.querySelector('.timer-face')!.textContent).toBe('5:00');
+
+    await hamid.tap('Reveal Spy');
+    const spy = ['Hamid', 'Sara', 'Ali'][cards.indexOf('You are the SPY')];
+    for (const p of phones) expect(p.text()).toContain(`The spy was ${spy}`);
+  });
+
+  test('guests see no host controls', async () => {
+    const { hamid, sara } = await table();
+    const none = () => {
+      for (const name of ['Settings', 'Start Game', 'Start the discussion', 'Pause', 'Reveal Spy', 'Next Round', /Remove/]) {
+        expect(sara.has(name)).toBe(false);
+      }
+    };
+    none();
+    await hamid.tap('Start Game');
+    none();
+    await hamid.tap('Start the discussion');
+    none();
+    expect(hamid.has('Next Round')).toBe(true);
+  });
+
+  test('a newcomer waits for the next round', async () => {
+    const { hamid } = await table();
+    await hamid.tap('Start Game');
+    const late = await guest('Late');
+    expect(late.text()).toContain("You'll join in the next round.");
+    expect(late.card()).toBeNull();
+  });
+
+  test('a card can be hidden, and a new round hides it again', async () => {
+    const { hamid, sara } = await table();
+    await hamid.tap('Start Game');
+    await sara.flip();
+    expect(sara.text()).toContain('Tap to hide');
+    await sara.flip();
+    expect(sara.cardText()).toBe('Tap to reveal');
+    await sara.flip();
+    await hamid.tap('Start the discussion');
+    expect(sara.text()).toContain('Tap to hide');
+    await hamid.tap('Next Round');
+    expect(sara.cardText()).toBe('Tap to reveal');
+  });
+
+  test('cannot start with two players', async () => {
+    const hamid = await host('imposter');
+    await guest('Sara');
+    expect(hamid.getByRole<HTMLButtonElement>('button', { name: 'Start Game' }).disabled).toBe(true);
+    expect(hamid.text()).toContain('At least 3 connected players are needed.');
+  });
+
+  test('the host can remove a player', async () => {
+    const { hamid, sara } = await table();
+    await hamid.tap('Remove Sara');
+    expect(hamid.text()).not.toContain('Sara');
+    expect(sara.text()).toContain('The host removed you from the room.');
+  });
+
+  test('a reloaded page is back in the game without asking for a name', async () => {
+    const hamid = await host('imposter');
+    const sara = await guest('Sara');
+    sara.unmount();
+    expect(hamid.text()).toContain('offline');
+    const again = phone(<Join roomId="room-1" />, { pathname: '/' });
+    await wait();
+    expect(again.text()).toContain('Waiting for the host');
+    expect(hamid.text()).not.toContain('offline');
+  });
+
+  test('leaving asks first', async () => {
+    const { hamid, sara } = await table();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await wait(() => { fireEvent.click(sara.getByRole('link', { name: 'Back' })); });
+    expect(confirm).toHaveBeenCalledWith('Leave the game?');
+    expect(hamid.text()).toContain('Sara');
+    confirm.mockReturnValue(true);
+    await wait(() => { fireEvent.click(sara.getByRole('link', { name: 'Back' })); });
+    expect(hamid.text()).not.toContain('Sara');
+  });
+
+  test('only the host beeps', async () => {
+    const { default: RoundTimer } = await import('../../components/RoundTimer');
+    const sounds = await import('../../components/sounds');
+    const beep = vi.spyOn(sounds, 'playBeep').mockImplementation(() => {});
+    vi.useFakeTimers();
+    const silent = phone(<RoundTimer durationMinutes={5 / 60} silent />, { pathname: '/' });
+    act(() => { vi.advanceTimersByTime(2_000); });
+    expect(silent.text()).toBe('0:03');
+    expect(beep).not.toHaveBeenCalled();
+    phone(<RoundTimer durationMinutes={5 / 60} />, { pathname: '/' });
+    act(() => { vi.advanceTimersByTime(2_000); });
+    expect(beep).toHaveBeenCalled();
+  });
+});
+
+describe('problems', () => {
+  test.each([
+    ['service', "Couldn't connect.", true],
+    ['not-found', "This room isn't open any more.", false],
+    ['unsupported', "This browser can't connect", false],
+  ] as const)('joining: %s', async (error, message, retry) => {
+    network.failGuests(error);
+    const sara = await guest('Sara');
+    expect(sara.getByRole('alert').textContent).toContain(message);
+    expect(sara.has('Try again')).toBe(retry);
+  });
+
+  test('hosting without the matchmaker can be tried again', async () => {
+    network.failHost('service');
+    const hamid = await host('imposter');
+    expect(hamid.getByRole('alert').textContent).toContain('play on one shared phone');
+    network.failHost(undefined);
+    await hamid.tap('Try again');
+    expect(hamid.text()).toContain('Scan to join');
+  });
+
+  test('losing the connection keeps the game on screen, then offers to try again', async () => {
+    vi.useFakeTimers();
+    await host('imposter');
+    const sara = await guest('Sara');
+    network.failGuests('not-found');
+    await wait(() => network.loseGuests());
+    expect(sara.text()).toContain('Connection lost. Reconnecting…');
+    expect(sara.text()).toContain('Hamid');
+    await act(async () => { await vi.advanceTimersByTimeAsync(61_000); });
+    expect(sara.has('Try again')).toBe(true);
+  });
+
+  test('the timer is still right after being away for a while', async () => {
+    vi.useFakeTimers();
+    const hamid = await host('imposter', { duration: 5 });
+    const sara = await guest('Sara');
+    await guest('Ali');
+    await hamid.tap('Start Game');
+    await hamid.tap('Start the discussion');
+    const clock = () => sara.container.querySelector('.timer-face')!.textContent;
+    expect(clock()).toBe('5:00');
+    network.failGuests('not-found');
+    await wait(() => network.loseGuests());
+    await act(async () => { await vi.advanceTimersByTimeAsync(90_000); });
+    expect(sara.getByRole('alert').textContent).toContain("Couldn't reconnect to the host.");
+    network.failGuests(undefined);
+    await sara.tap('Try again');
+    expect(clock()).toBe('3:30');
+  });
+
+  test.each([['full', 'This room is full.'], ['version', 'different versions'], ['replaced', 'open in another tab']])(
+    'turned away: %s', async (reason, message) => {
+      const open = network.openGuest;
+      vi.spyOn(network, 'openGuest').mockImplementation((id, handlers) =>
+        open(id, { ...handlers, onOpen: () => { handlers.onOpen(); handlers.onMessage({ type: 'rejected', reason }); } }));
+      await host('imposter');
+      const sara = await guest('Sara');
+      expect(sara.getByRole('alert').textContent).toContain(message);
+    });
+
+  test('the host ends the game', async () => {
+    const hamid = await host('imposter');
+    const sara = await guest('Sara');
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await wait(() => { fireEvent.click(hamid.getByRole('link', { name: 'Back' })); });
+    hamid.unmount();
+    await wait();
+    expect(sara.getByRole('alert').textContent).toContain('The host ended the game.');
+  });
+});

@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNum } from '../i18n/format';
+import { useWakeLock } from './useWakeLock';
 import { playBeep, playDoubleBeep, playFinalBeep } from './sounds';
 
 interface RoundTimerProps {
   durationMinutes: number; // read on mount; change the `key` to restart
   onExpire?: () => void;   // called once when the timer hits zero
   paused?: boolean;
+  silent?: boolean;
 }
 
-export default function RoundTimer({ durationMinutes, onExpire, paused = false }: RoundTimerProps) {
-  const [secondsLeft, setSecondsLeft] = useState(() => Math.round(durationMinutes * 60));
-  const msLeftRef = useRef(secondsLeft * 1000);
+export default function RoundTimer({ durationMinutes, onExpire, paused = false, silent = false }: RoundTimerProps) {
+  const [initialMs] = useState(() => Math.round(durationMinutes * 60_000));
+  const [secondsLeft, setSecondsLeft] = useState(() => Math.ceil(initialMs / 1000));
+  const msLeftRef = useRef(initialMs);
   const announcedRef = useRef(secondsLeft);
   const running = !paused && secondsLeft > 0;
   const num = useNum();
@@ -36,8 +39,10 @@ export default function RoundTimer({ durationMinutes, onExpire, paused = false }
     announcedRef.current = secondsLeft;
 
     if (secondsLeft === 0) {
-      playFinalBeep();
+      if (!silent) playFinalBeep();
       onExpire?.();
+    } else if (silent) {
+      return;
     } else if (secondsLeft <= 10) {
       playBeep(secondsLeft === 1 ? 1000 : 900, secondsLeft === 1 ? 0.25 : 0.12, 'square', 0.5);
     } else if (secondsLeft === 30) {
@@ -45,36 +50,9 @@ export default function RoundTimer({ durationMinutes, onExpire, paused = false }
     } else if (secondsLeft % 60 === 0) {
       playBeep(820);
     }
-  }, [secondsLeft, onExpire]);
+  }, [secondsLeft, onExpire, silent]);
 
-  // Keep the screen on while counting down
-  useEffect(() => {
-    if (!running || !('wakeLock' in navigator)) return;
-    let lock: WakeLockSentinel | undefined;
-    let stopped = false;
-
-    const request = async () => {
-      try {
-        const next = await navigator.wakeLock.request('screen');
-        if (stopped) await next.release();
-        else lock = next;
-      } catch {
-        // not allowed, e.g. low battery
-      }
-    };
-    // the browser drops the lock when the page is hidden
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') void request();
-    };
-
-    void request();
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    return () => {
-      stopped = true;
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-      void lock?.release();
-    };
-  }, [running]);
+  useWakeLock(running);
 
   return <div>{num(Math.floor(secondsLeft / 60))}:{num(secondsLeft % 60, 2)}</div>;
 }

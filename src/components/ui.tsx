@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useT } from '../i18n/texts';
 import { useNum } from '../i18n/format';
@@ -14,11 +14,21 @@ export function Screen({ tone, wide = false, children }: { tone?: 'reveal' | 'ti
   );
 }
 
-export function TopBar({ children }: { children?: ReactNode }) {
+interface TopBarProps {
+  children?: ReactNode;
+  confirmLeave?: string; // asked before going back
+  onLeave?: () => void;
+}
+
+export function TopBar({ children, confirmLeave, onLeave }: TopBarProps) {
   const t = useT();
+  const leave = (event: MouseEvent) => {
+    if (confirmLeave && !window.confirm(confirmLeave)) event.preventDefault();
+    else onLeave?.();
+  };
   return (
     <header className="flex items-center justify-between gap-3">
-      <Link to="/" className="btn" aria-label={t('back')}>
+      <Link to="/" className="btn" aria-label={t('back')} onClick={leave}>
         <span aria-hidden="true" className="inline-block rtl:-scale-x-100">&#8592;</span>
       </Link>
       {children}
@@ -49,6 +59,25 @@ export function Stepper({ label, value, min, max, step = 1, onChange }: StepperP
           onClick={() => onChange(Math.min(max, value + step))}>+</button>
       </div>
     </div>
+  );
+}
+
+export type PlayMode = 'one' | 'own';
+
+/** One phone that is passed around, or everyone's own. */
+export function ModePicker({ value, onChange }: { value: PlayMode; onChange: (value: PlayMode) => void }) {
+  const t = useT();
+  return (
+    <fieldset className="mt-4 mb-4">
+      <legend className="tag mb-3">{t('playMode')}</legend>
+      <div className="flex flex-wrap gap-2">
+        {(['one', 'own'] as const).map(mode => (
+          <button key={mode} type="button" className="chip" aria-pressed={value === mode} onClick={() => onChange(mode)}>
+            {t(mode === 'one' ? 'onePhone' : 'ownPhones')}
+          </button>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 
