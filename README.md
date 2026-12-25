@@ -57,7 +57,7 @@ pnpm run build
 
 - There is no backend of our own. The free public [PeerJS](https://peerjs.com) service introduces the phones, then the game runs on the host's phone and data goes directly between phones, encrypted.
 - Joining needs internet access. On networks that keep phones apart, the encrypted data may go through PeerJS's public relays.
-- The game ends for everyone when the host closes or reloads the page.
+- The game ends for everyone when the host leaves or closes the page. Reloading it is fine: the room reopens and the others reconnect.
 - When developing, open the host page at an address that phones can reach. A QR code made at `localhost` only works on the same computer.
 
 ## Tests

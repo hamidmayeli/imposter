@@ -18,8 +18,8 @@ export function createFakeNetwork() {
   const links = new Map<string, Link>();
   const destroyed: string[] = [];
 
-  const openHost: OpenHost = handlers => {
-    const roomId = `room-${++rooms}`;
+  const openHost: OpenHost = (handlers, reopen) => {
+    const roomId = reopen ?? `room-${++rooms}`;
     let over = false;
     queueMicrotask(() => {
       if (over) return;

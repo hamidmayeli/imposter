@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createFakeNetwork, settle } from './fakeTransport';
-import { createHostSession } from './hostSession';
+import { createHostSession, type SavedRoom } from './hostSession';
 import { PROTOCOL, type ImposterView } from './protocol';
 
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
-async function open(pool = ['one', 'two', 'three', 'four', 'five']) {
+async function open(pool = ['one', 'two', 'three', 'four', 'five'], save?: (room: SavedRoom | null) => void) {
   const network = createFakeNetwork();
   const session = createHostSession({
-    game: 'imposter', settings: { duration: 10 }, pool, hostName: 'Hamid', open: network.openHost,
+    game: 'imposter', settings: { duration: 10 }, pool, hostName: 'Hamid', open: network.openHost, save,
   });
   await settle();
   const enter = (token: string, v = PROTOCOL) => {
@@ -158,4 +158,68 @@ test('end tells everyone', async () => {
   session.end();
   for (const phone of phones) expect(phone.last()).toEqual({ type: 'ended' });
   expect(network.destroyed).toEqual(['room-1']);
+});
+
+describe('after the host reloads the page', () => {
+  /** Plays on in a new page with what the old one saved. The old page just vanishes. */
+  async function reload(prepare: (room: Awaited<ReturnType<typeof open>>) => void, away = 0) {
+    let saved: SavedRoom | null = null;
+    const before = await open(undefined, room => { saved = room && (JSON.parse(JSON.stringify(room)) as SavedRoom); });
+    prepare(before);
+    vi.clearAllTimers();
+    vi.setSystemTime(Date.now() + away);
+    const network = createFakeNetwork();
+    const session = createHostSession({ saved: saved!, open: network.openHost });
+    await settle();
+    const enter = (token: string) => {
+      const phone = network.connect();
+      phone.send({ type: 'hello', v: PROTOCOL, token, name: token });
+      return { ...phone, view: () => phone.last().view as ImposterView };
+    };
+    return { before, session, enter, view: () => session.getSnapshot().view as ImposterView };
+  }
+
+  test('the same room and round go on, and players get their cards back', async () => {
+    let card: unknown;
+    let hostCard: unknown;
+    const { session, enter, view } = await reload(({ session, enter, view }) => {
+      const sara = enter('sara');
+      enter('ali');
+      session.nextRound();
+      card = sara.view().card;
+      hostCard = view().card;
+    });
+    expect(session.getSnapshot()).toMatchObject({ status: 'open', roomId: 'room-1' });
+    expect(view()).toMatchObject({ round: 1, phase: 'reveal', card: hostCard });
+    expect(view().players.map(p => [p.name, p.online])).toEqual([['Hamid', true], ['sara', false], ['ali', false]]);
+    expect(enter('sara').view().card).toEqual(card);
+    expect(view().players).toHaveLength(3);
+  });
+
+  test('the timer kept running', async () => {
+    const { view } = await reload(({ session, enter }) => {
+      enter('sara'); enter('ali');
+      session.nextRound();
+      session.begin();
+    }, 4_000);
+    expect(view().timer).toMatchObject({ remainingMs: 596_000, paused: false });
+  });
+
+  test('used words and removed players are remembered', async () => {
+    const { enter, view } = await reload(({ session, enter, view }) => {
+      enter('sara'); enter('ali'); enter('eve');
+      session.nextRound();
+      session.removePlayer(view().players[3].id);
+    });
+    expect(view().wordsUsed).toBe(1);
+    expect(enter('eve').last()).toEqual({ type: 'rejected', reason: 'removed' });
+  });
+
+  test('a room that was ended is not kept', async () => {
+    const save = vi.fn();
+    const { session } = await open(undefined, save);
+    expect(save.mock.lastCall![0]).toMatchObject({ roomId: 'room-1' });
+    session.end();
+    expect(save).toHaveBeenLastCalledWith(null);
+  });
 });

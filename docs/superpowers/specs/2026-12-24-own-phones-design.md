@@ -73,7 +73,8 @@ A was chosen because scanning opens the website, so a new player needs internet 
 - People who are offline, or who join during a round, are not dealt into it. They wait for the next round.
 - If a leader's phone is gone for good, the host removes them and someone else can take the team.
 - Phones stay awake while in a room. If the host's phone was asleep when a turn ended, the game moves on one step when it wakes.
-- Closing or reloading the host's page ends the room. The host is asked to confirm first, also when going back. iOS may reload without asking.
+- Going back or leaving on the host's phone ends the room, and asks first in the app's own dialog.
+- Reloading the host's page reopens the same room and round, and guests reconnect by themselves. So there is no browser warning, which can't be styled. The game is kept in the tab's own storage, so closing the tab ends it without asking.
 
 **Problems a player can see.** Each has a plain message: can't reach the matchmaker, room not found, room full, removed by the host, game ended, connection lost (retrying), and different app versions (reload the page).
 
