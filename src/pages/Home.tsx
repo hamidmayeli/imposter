@@ -1,8 +1,10 @@
-import { Link } from 'react-router-dom';
+import { useState, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useT } from '../i18n/texts';
 import { useNum } from '../i18n/format';
 import { useLanguage } from '../i18n/useLanguage';
 import { themes, useTheme } from '../theme/useTheme';
+import { parseRoomCode } from '../multiplayer/roomCode';
 import { Screen } from '../components/ui';
 import { BubbleIcon, MaskIcon } from '../components/icons';
 
@@ -56,6 +58,8 @@ export default function Home() {
         ))}
       </div>
 
+      <JoinForm />
+
       <div className="mt-auto pt-10">
         <span className="tag mb-3 block text-center">{t('look')}</span>
         <div className="flex justify-center gap-3" role="group" aria-label={t('look')}>
@@ -68,5 +72,27 @@ export default function Home() {
         </div>
       </div>
     </Screen>
+  );
+}
+
+/** For joining someone's room without scanning its QR code. */
+function JoinForm() {
+  const t = useT();
+  const navigate = useNavigate();
+  const [text, setText] = useState('');
+  const code = parseRoomCode(text);
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (code) void navigate(`/?join=${code}`);
+  };
+  return (
+    <form className="mx-auto mt-8 w-full max-w-md" onSubmit={submit}>
+      <label className="tag mb-2 block" htmlFor="room-code">{t('haveCode')}</label>
+      <div className="flex gap-3">
+        <input id="room-code" className="panel heading min-w-0 flex-1 px-4 text-2xl" dir="ltr"
+          inputMode="numeric" autoComplete="off" maxLength={20} placeholder="··· ··· ···" value={text} onChange={event => setText(event.target.value)} />
+        <button type="submit" className="btn btn-primary" disabled={!code}>{t('join')}</button>
+      </div>
+    </form>
   );
 }
