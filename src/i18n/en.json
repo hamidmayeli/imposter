@@ -121,5 +121,10 @@
   "netLost": "Couldn't reconnect to the host. Check that the game is still open on the host's phone.",
   "pickTeam": "Which team do you lead?",
   "needLeaders": "Every team needs a connected leader.",
-  "yourTurn": "Your team's turn"
+  "yourTurn": "Your team's turn",
+  "ownPhonesSteps": [
+    "On the setup page, choose \"Everyone's own phone\" and open the room.",
+    "The others scan the code with their camera and enter a name. In Connect, only one leader per team joins.",
+    "Use the same WiFi, with internet access. Keep the game open on the host's phone."
+  ]
 }

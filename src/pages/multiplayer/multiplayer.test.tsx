@@ -82,6 +82,13 @@ test('both languages have the same keys', () => {
   expect(Object.keys(fa).sort()).toEqual(Object.keys(en).sort());
 });
 
+test.each(['Imposter', 'Connect'])('how to play %s explains own phones', game => {
+  window.history.replaceState(null, '', `/how-to-play/${game}`);
+  render(<App />);
+  expect(screen.getByRole('heading', { name: "Everyone's own phone" })).toBeTruthy();
+  for (const step of en.ownPhonesSteps) expect(screen.getByText(step)).toBeTruthy();
+});
+
 describe('setup', () => {
   const openSetup = (game: string) => {
     window.history.replaceState(null, '', `/${game}`);
