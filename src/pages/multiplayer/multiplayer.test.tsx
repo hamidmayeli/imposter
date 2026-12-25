@@ -231,6 +231,92 @@ describe('Imposter', () => {
   });
 });
 
+describe('Connect', () => {
+  const settings = { teams: 2, turnDuration: 60, turnGap: 10, categories: [] };
+  async function table() {
+    const hamid = await host('connect', settings);
+    const sara = await guest('Sara');
+    await hamid.tap('Team 1');
+    await sara.tap('Team 2');
+    return { hamid, sara };
+  }
+
+  test('setup keeps the number of teams and leads to the name form', async () => {
+    window.history.replaceState(null, '', '/connect');
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: "Everyone's own phone" }));
+    expect(screen.getByRole('group', { name: 'Number of teams' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Start Game' }));
+    expect(await screen.findByLabelText('Your name')).toBeTruthy();
+    expect(window.location.pathname).toBe('/connect/host');
+  });
+
+  test('a round on two phones', async () => {
+    vi.useFakeTimers();
+    const { hamid, sara } = await table();
+    await hamid.tap('Start Game');
+    expect(sara.cardText()).toBe(hamid.cardText());
+    expect(sara.cardText()).not.toBe('Tap to reveal');
+    await hamid.tap('Start Round');
+    for (const p of [hamid, sara]) {
+      expect(p.getByRole('heading', { name: /Team 1/ })).toBeTruthy();
+      expect(p.container.querySelector('.timer-face')!.textContent).toBe('1:00');
+    }
+    expect(hamid.text()).toContain("Your team's turn");
+    expect(sara.text()).not.toContain("Your team's turn");
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_500); });
+    for (const p of [hamid, sara]) expect(p.text()).toContain('Team 2 prepares');
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_500); });
+    for (const p of [hamid, sara]) expect(p.getByRole('heading', { name: /Team 2/ })).toBeTruthy();
+    expect(sara.text()).toContain("Your team's turn");
+  });
+
+  test("a taken team can't be picked", async () => {
+    const { hamid, sara } = await table();
+    const taken = sara.getByRole<HTMLButtonElement>('button', { name: /Team 1/ });
+    expect(taken.disabled).toBe(true);
+    expect(taken.textContent).toContain('Hamid');
+    expect(hamid.getByRole('button', { name: /Team 1/ }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  test('every team needs a leader', async () => {
+    const hamid = await host('connect', settings);
+    await hamid.tap('Team 1');
+    expect(hamid.getByRole<HTMLButtonElement>('button', { name: 'Start Game' }).disabled).toBe(true);
+    expect(hamid.text()).toContain('Every team needs a connected leader.');
+  });
+
+  test('only the active leader and the host see Skip', async () => {
+    const { hamid, sara } = await table();
+    await hamid.tap('Start Game');
+    await hamid.tap('Start Round');
+    expect([hamid.has('Skip'), sara.has('Skip')]).toEqual([true, false]);
+    await hamid.tap('Skip');
+    expect(hamid.text()).toContain('Next team in');
+  });
+
+  test('the word is hidden once turns start, and a leader can look again', async () => {
+    const { hamid, sara } = await table();
+    await hamid.tap('Start Game');
+    const word = sara.cardText();
+    await hamid.tap('Start Round');
+    expect(sara.cardText()).toBe('Tap to reveal');
+    await sara.flip();
+    expect(sara.cardText()).toBe(word);
+  });
+
+  test('someone without a team sees no word, and can take over a free one', async () => {
+    const { hamid } = await table();
+    await hamid.tap('Start Game');
+    const ali = await guest('Ali');
+    expect(ali.card()).toBeNull();
+    await hamid.tap('Settings');
+    await hamid.tap('Remove Sara');
+    await ali.tap('Team 2');
+    expect(ali.card()).toBeTruthy();
+  });
+});
+
 describe('problems', () => {
   test.each([
     ['service', "Couldn't connect.", true],

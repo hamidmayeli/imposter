@@ -32,6 +32,7 @@ function App() {
             <Route path="/imposter/host" element={<Suspense><Host game="imposter" /></Suspense>} />
             <Route path="/connect" element={<ConnectNewGame />} />
             <Route path="/connect/play" element={<ConnectPlay />} />
+            <Route path="/connect/host" element={<Suspense><Host game="connect" /></Suspense>} />
             <Route path="/how-to-play/:game" element={<HowToPlay />} />
           </Routes>
         </Router>

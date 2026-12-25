@@ -118,5 +118,8 @@
   "leaveGuest": "Leave the game?",
   "openElsewhere": "The game is open in another tab. Continue there.",
   "yourCard": "Your card",
-  "netLost": "Couldn't reconnect to the host. Check that the game is still open on the host's phone."
+  "netLost": "Couldn't reconnect to the host. Check that the game is still open on the host's phone.",
+  "pickTeam": "Which team do you lead?",
+  "needLeaders": "Every team needs a connected leader.",
+  "yourTurn": "Your team's turn"
 }
