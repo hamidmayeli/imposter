@@ -38,7 +38,8 @@ A was chosen because scanning opens the website, so a new player needs internet 
 - The library is PeerJS with its default public service. The service introduces the phones, then data goes phone to phone, encrypted.
 - PeerJS's default settings include free relay servers. We keep them, so that WiFi which blocks phone-to-phone traffic may still work. In that case encrypted game data passes through the relay. *(my call)*
 - The host's phone runs the game. Other phones send requests and receive only what their player may see.
-- The QR code holds `<site>/?join=<room id>`. A query on the home page works on any static hosting, including after a reload. *(my call)*
+- Each room has a random 6-digit code. It can be typed on the home page instead of scanning, also with Farsi or Arabic digits.
+- The QR code holds `<site>/?join=<room code>`. A query on the home page works on any static hosting, including after a reload. *(my call)*
 
 ## Behaviour
 

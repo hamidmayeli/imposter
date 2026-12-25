@@ -24,7 +24,7 @@ async function room() {
   });
   await settle();
   const enter = async (name = 'Sara') => {
-    const guest = createGuestSession({ roomId: 'room-1', name, open: network.openGuest });
+    const guest = createGuestSession({ roomId: '100001', name, open: network.openGuest });
     guest.start();
     await settle();
     return guest;
@@ -53,8 +53,8 @@ test('joins and gets a view', async () => {
   const guest = await enter();
   expect(guest.getSnapshot()).toMatchObject({ status: 'joined', view: { phase: 'lobby' } });
   expect(hostView().players.map(p => p.name)).toEqual(['Host', 'Sara']);
-  expect(savedName('room-1')).toBe('Sara');
-  expect(savedName('room-2')).toBeNull();
+  expect(savedName('100001')).toBe('Sara');
+  expect(savedName('100002')).toBeNull();
 });
 
 test('says hello with a remembered token', async () => {
@@ -184,7 +184,7 @@ test('a card looked at while offline still counts', async () => {
   const { network, host, enter, hostView } = await room();
   const guest = await enter();
   localStorage.clear(); // another phone
-  createGuestSession({ roomId: 'room-1', name: 'Ali', open: network.openGuest }).start();
+  createGuestSession({ roomId: '100001', name: 'Ali', open: network.openGuest }).start();
   await settle();
   host.nextRound();
   network.loseGuests();

@@ -1,5 +1,5 @@
 import type { DataConnection, Peer } from 'peerjs';
-import { randomId } from './random';
+import { newRoomCode } from './roomCode';
 
 /** `service`: the matchmaker can't be reached; `not-found`: nobody hosts this room; `unsupported`: no WebRTC. */
 export type NetError = 'service' | 'not-found' | 'unsupported';
@@ -35,6 +35,9 @@ export interface GuestHandlers {
 }
 
 export type OpenGuest = (roomId: string, handlers: GuestHandlers) => GuestTransport;
+
+// The matchmaker is shared with other apps
+const toPeerId = (roomId: string) => `imposter-${roomId}`;
 
 const PING_EVERY = 5_000;
 const SILENCE_LIMIT = 15_000;
@@ -126,8 +129,8 @@ export const openHost: OpenHost = handlers => {
   };
 
   const start = (PeerClass: typeof Peer) => {
-    const roomId = 'imposter-' + randomId();
-    const current = new PeerClass(roomId);
+    const roomId = newRoomCode();
+    const current = new PeerClass(toPeerId(roomId));
     peer = current;
 
     current.on('open', () => {
@@ -208,7 +211,7 @@ export const openGuest: OpenGuest = (roomId, handlers) => {
 
     current.on('open', () => {
       if (over || connection) return;
-      const conn = current.connect(roomId, { reliable: true, serialization: 'json' });
+      const conn = current.connect(toPeerId(roomId), { reliable: true, serialization: 'json' });
       connection = conn;
       conn.on('open', () => {
         if (over) return;

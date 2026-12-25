@@ -108,7 +108,7 @@
   "connecting": "Connecting…",
   "reconnecting": "Connection lost. Reconnecting…",
   "netService": "Couldn't connect. Check the internet and try again, or play on one shared phone.",
-  "netNotFound": "This room isn't open any more. Scan the host's code again.",
+  "netNotFound": "This room isn't open. Check the room code, or scan the host's QR code again.",
   "netUnsupported": "This browser can't connect to other phones. Try Safari or Chrome.",
   "roomFull": "This room is full.",
   "removedByHost": "The host removed you from the room.",
@@ -124,9 +124,11 @@
   "yourTurn": "Your team's turn",
   "ownPhonesSteps": [
     "On the setup page, choose \"Everyone's own phone\" and open the room.",
-    "The others scan the code with their camera and enter a name. In Connect, only one leader per team joins.",
+    "The others scan the QR code with their camera, or type the room code on the home page, and enter a name. In Connect, only one leader per team joins.",
     "Use the same WiFi, with internet access. Keep the game open on the host's phone."
   ],
   "leave": "Leave",
-  "stay": "Stay"
+  "stay": "Stay",
+  "roomCode": "Room code",
+  "haveCode": "Got a room code?"
 }

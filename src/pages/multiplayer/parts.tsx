@@ -28,6 +28,7 @@ export function NameForm({ button, onSubmit }: { button: string; onSubmit: (name
 /** Black on white in every look, or cameras may not read it. */
 export function RoomCode({ roomId }: { roomId: string }) {
   const t = useT();
+  const num = useNum();
   const url = joinUrl(roomId);
   return (
     <section className="mt-4 text-center">
@@ -35,6 +36,10 @@ export function RoomCode({ roomId }: { roomId: string }) {
       <div className="mx-auto w-full max-w-72 bg-white p-2">
         <QRCodeSVG value={url} title={t('scanToJoin')} marginSize={4} className="block h-auto w-full" />
       </div>
+      <p className="mt-3 mb-0">
+        <span className="tag block">{t('roomCode')}</span>
+        <span className="heading text-4xl tracking-widest" dir="ltr">{num(Number(roomId))}</span>
+      </p>
       <a href={url} target="_blank" rel="noreferrer" dir="ltr" className="mt-2 inline-block text-sm break-all">{url}</a>
     </section>
   );
