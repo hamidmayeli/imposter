@@ -83,6 +83,7 @@ test('a second tab takes over from the first', async () => {
   const { enter, view } = await open();
   const first = enter('sara');
   enter('sara');
+  expect(first.last()).toEqual({ type: 'rejected', reason: 'replaced' }); // or it would fight to get back in
   expect(first.state.closed).toBe(true);
   expect(view().players[1].online).toBe(true);
 });

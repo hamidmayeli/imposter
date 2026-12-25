@@ -40,7 +40,7 @@ const PING_EVERY = 5_000;
 const SILENCE_LIMIT = 15_000;
 const SLEEP_LIMIT = 10_000;
 const OPEN_TIMEOUT = 15_000;
-const RECONNECT_EVERY = 5_000;
+const RECONNECT_EVERY = 2_000;
 const FLUSH_TIME = 500;
 
 const PING = { type: 'ping' };

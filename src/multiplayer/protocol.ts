@@ -45,7 +45,8 @@ export type ClientMessage =
   | { type: 'skip'; turn: number }
   | { type: 'leave' };
 
-const rejectReasons = ['version', 'full', 'removed'] as const;
+// replaced: the same player joined from another tab
+const rejectReasons = ['version', 'full', 'removed', 'replaced'] as const;
 export type RejectReason = (typeof rejectReasons)[number];
 
 export type HostMessage =

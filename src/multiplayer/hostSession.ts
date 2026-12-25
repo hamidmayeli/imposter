@@ -110,7 +110,7 @@ export function createHostSession({ game, settings: initialSettings, pool, hostN
     if (removedTokens.has(token)) return reject(connId, 'removed');
     const result = join(players, { token, name, connId });
     if (result === 'full') return reject(connId, 'full');
-    if (result.replacedConnId && result.replacedConnId !== connId) transport.close(result.replacedConnId);
+    if (result.replacedConnId && result.replacedConnId !== connId) reject(result.replacedConnId, 'replaced');
     setPlayers(result.players);
   };
 
