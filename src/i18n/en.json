@@ -126,5 +126,7 @@
     "On the setup page, choose \"Everyone's own phone\" and open the room.",
     "The others scan the code with their camera and enter a name. In Connect, only one leader per team joins.",
     "Use the same WiFi, with internet access. Keep the game open on the host's phone."
-  ]
+  ],
+  "leave": "Leave",
+  "stay": "Stay"
 }

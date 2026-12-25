@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation } from 'react-router-dom';
 import { unlockAudio } from '../../components/sounds';
 import { useWakeLock } from '../../components/useWakeLock';
-import { Screen, SettingsDialog, Stepper, TopBar } from '../../components/ui';
+import { LeaveDialog, Screen, SettingsDialog, Stepper, TopBar } from '../../components/ui';
 import { getWords } from '../../game/words';
 import { useNum } from '../../i18n/format';
 import { useT } from '../../i18n/texts';
@@ -54,7 +54,8 @@ function Room({ session, onRetry }: { session: HostSession; onRetry: (hostName: 
   const [showSettings, setShowSettings] = useState(false);
   useWakeLock(roomId !== null);
 
-  const question = t('leaveHost');
+  const [askingBack, setAskingBack] = useState(false);
+  const leaving = useRef(false);
 
   // Reloading or going back would end the game for everyone
   useEffect(() => {
@@ -64,9 +65,9 @@ function Room({ session, onRetry }: { session: HostSession; onRetry: (hostName: 
     // Going back can't be stopped, so it first only leads from an extra history entry to the same page
     const guard = () => window.history.pushState(window.history.state, '');
     const askBeforeBack = () => {
-      if (!window.confirm(question)) return guard();
-      window.removeEventListener('popstate', askBeforeBack); // don't ask again on the way out
-      window.history.back();
+      if (leaving.current) return;
+      guard();
+      setAskingBack(true);
     };
     guard();
     window.addEventListener('popstate', askBeforeBack);
@@ -77,7 +78,12 @@ function Room({ session, onRetry }: { session: HostSession; onRetry: (hostName: 
       window.removeEventListener('popstate', askBeforeBack);
       document.documentElement.style.overscrollBehaviorY = '';
     };
-  }, [roomId, question]);
+  }, [roomId]);
+
+  const goBack = () => {
+    leaving.current = true;
+    window.history.go(-2); // past the extra entry as well
+  };
 
   if (!roomId) {
     return (
@@ -98,7 +104,7 @@ function Room({ session, onRetry }: { session: HostSession; onRetry: (hostName: 
   const inLobby = view.phase === 'lobby';
   return (
     <Screen tone={inLobby ? undefined : view.timer ? 'timer' : 'reveal'}>
-      <TopBar confirmLeave={question}>
+      <TopBar confirmLeave={t('leaveHost')}>
         <button type="button" className="btn" onClick={() => setShowSettings(true)}>{t('settings')}</button>
       </TopBar>
 
@@ -109,6 +115,8 @@ function Room({ session, onRetry }: { session: HostSession; onRetry: (hostName: 
           {t('wordsUsed')}: <bdi dir="ltr">{num(view.wordsUsed)} / {num(view.wordsTotal)}</bdi>
         </p>
       )}
+
+      {askingBack && <LeaveDialog question={t('leaveHost')} onLeave={goBack} onStay={() => setAskingBack(false)} />}
 
       {showSettings && (
         <SettingsDialog usedCount={view.wordsUsed} onClose={() => setShowSettings(false)}>

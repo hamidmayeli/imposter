@@ -1,5 +1,5 @@
-import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useT } from '../i18n/texts';
 import { useNum } from '../i18n/format';
 import { useStore } from '../storage';
@@ -17,22 +17,52 @@ export function Screen({ tone, wide = false, children }: { tone?: 'reveal' | 'ti
 interface TopBarProps {
   children?: ReactNode;
   confirmLeave?: string; // asked before going back
-  onLeave?: () => void;
+  onLeave?: () => void; // only with `confirmLeave`, once confirmed
 }
 
 export function TopBar({ children, confirmLeave, onLeave }: TopBarProps) {
   const t = useT();
-  const leave = (event: MouseEvent) => {
-    if (confirmLeave && !window.confirm(confirmLeave)) event.preventDefault();
-    else onLeave?.();
+  const navigate = useNavigate();
+  const [asking, setAsking] = useState(false);
+  const askFirst = (event: MouseEvent) => {
+    if (!confirmLeave) return;
+    event.preventDefault();
+    setAsking(true);
+  };
+  const leave = () => {
+    onLeave?.();
+    void navigate('/');
   };
   return (
     <header className="flex items-center justify-between gap-3">
-      <Link to="/" className="btn" aria-label={t('back')} onClick={leave}>
+      <Link to="/" className="btn" aria-label={t('back')} onClick={askFirst}>
         <span aria-hidden="true" className="inline-block rtl:-scale-x-100">&#8592;</span>
       </Link>
       {children}
+      {asking && confirmLeave && <LeaveDialog question={confirmLeave} onLeave={leave} onStay={() => setAsking(false)} />}
     </header>
+  );
+}
+
+/** Escape, or Back on Android, means staying. */
+export function LeaveDialog({ question, onLeave, onStay }: { question: string; onLeave: () => void; onStay: () => void }) {
+  const t = useT();
+  const id = useId();
+  const ref = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (dialog && !dialog.open) dialog.showModal();
+  }, []);
+
+  return (
+    <dialog ref={ref} className="dialog" aria-labelledby={id} onClose={onStay}>
+      <h2 id={id} className="heading mb-6 text-2xl">{question}</h2>
+      <div className="flex gap-4">
+        <button type="button" className="btn btn-lg flex-1" onClick={() => ref.current?.close()}>{t('stay')}</button>
+        <button type="button" className="btn btn-danger btn-lg flex-1" onClick={onLeave}>{t('leave')}</button>
+      </div>
+    </dialog>
   );
 }
 

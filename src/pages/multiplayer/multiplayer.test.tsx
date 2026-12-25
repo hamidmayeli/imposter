@@ -214,12 +214,14 @@ describe('Imposter', () => {
 
   test('leaving asks first', async () => {
     const { hamid, sara } = await table();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    await wait(() => { fireEvent.click(sara.getByRole('link', { name: 'Back' })); });
-    expect(confirm).toHaveBeenCalledWith('Leave the game?');
+    const back = () => wait(() => { fireEvent.click(sara.getByRole('link', { name: 'Back' })); });
+    await back();
+    expect(sara.getByRole('dialog').textContent).toContain('Leave the game?');
+    await sara.tap('Stay');
+    expect(sara.queryByRole('dialog')).toBeNull();
     expect(hamid.text()).toContain('Sara');
-    confirm.mockReturnValue(true);
-    await wait(() => { fireEvent.click(sara.getByRole('link', { name: 'Back' })); });
+    await back();
+    await sara.tap('Leave');
     expect(hamid.text()).not.toContain('Sara');
   });
 
@@ -353,20 +355,24 @@ describe("the browser's Back button on the host's phone", () => {
 
   test('asks first, every time', async () => {
     await openRoom();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    await back();
-    await back();
-    expect(confirm).toHaveBeenCalledTimes(2);
+    for (let i = 0; i < 2; i++) {
+      await back();
+      expect(screen.getByRole('dialog').textContent).toContain('Leaving ends the game for everyone.');
+      fireEvent.click(screen.getByRole('button', { name: 'Stay' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+    }
     expect(screen.getByRole('heading', { name: 'Scan to join' })).toBeTruthy();
     expect(network.destroyed).toEqual([]);
   });
 
   test('ends the game when confirmed', async () => {
     await openRoom();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     await back();
-    await wait();
-    expect(confirm).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Leave' }));
+      await new Promise(resolve => setTimeout(resolve, 50));
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(network.destroyed).toEqual(['room-1']);
     expect(window.location.pathname).toBe('/imposter');
   });
@@ -436,8 +442,8 @@ describe('problems', () => {
   test('the host ends the game', async () => {
     const hamid = await host('imposter');
     const sara = await guest('Sara');
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     await wait(() => { fireEvent.click(hamid.getByRole('link', { name: 'Back' })); });
+    await hamid.tap('Leave');
     hamid.unmount();
     await wait();
     expect(sara.getByRole('alert').textContent).toContain('The host ended the game.');
